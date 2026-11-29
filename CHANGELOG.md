@@ -5,6 +5,36 @@ commit-by-commit list is in the Appendix at the bottom. Every change is
 committed; the build (`bun run build`) and full test suite (`bun test`, 243
 tests) pass.
 
+## Laser: wall fans now clear each other at the corners
+- A fan projects its body into the box behind its opening, so where two fanned
+  walls meet, the two bodies can occupy the same space. Nothing accounted for
+  that, so a fan could be cut hard against a corner another fan already filled,
+  and only a slim fan would fit. A 501 mm two-filter box with 140 mm fans on the
+  right and top walls left 19.9 mm of clear wall where 27 mm of body had to go.
+- Two fans at a corner clash only when both sit within a body depth of it, so
+  clearing one of the pair is enough. The side wall rows now keep the neighbor's
+  body depth plus their own radius clear at any end that meets a fanned wall, and
+  shift into the room that leaves. The top and bottom rows are not moved at all.
+- A fan is dropped only where one genuinely no longer fits between the clearances.
+- `FanSpec` gained a `bodyDepth` for each fan size, which the clearance measures
+  from.
+- The fan count in the build summary, the CADR it feeds, and the openings actually
+  cut are now resolved once and shared, so they cannot disagree when a fan moves
+  or is dropped.
+- Unchanged: every design whose fanned walls do not meet at a corner, the top and
+  bottom rows in all designs, and every 3D print design.
+- The one-filter back plate's own fan grid had the same problem against the
+  walls: its fans project forward off the plate while a wall fan projects inward
+  off its wall, and near a fanned wall the two bodies shared the same space. The
+  grid now slides just clear of any wall that carries fans, dropping a row only
+  where sliding is not enough. A plate whose grid has moved is cut as "Back plate
+  (offset grid)" rather than "Back plate (fans)", so an off center grid reads as
+  deliberate; the 3D view shows which way up it goes.
+- Consequence worth knowing: a small plate whose grid no longer fits beside a
+  fanned wall now reports no back fans rather than fans that cannot be installed.
+  Some of those miss by under a millimeter, because the clearance carries a 1 mm
+  allowance (`fanBodyClearance`); dropping that to zero would recover them.
+
 ## Laser: short joint edges now get their finger slots
 - A joint edge too short for a regular finger gets a single centered one instead.
   The tab side already did this (`appendFingerProfile`), but the hole side

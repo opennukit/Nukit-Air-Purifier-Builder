@@ -12,13 +12,23 @@ export const fanDiameters = [40, 60, 80, 92, 120, 140] as const;
 
 export type FanDiameter = (typeof fanDiameters)[number];
 
+// bodyDepth is how far a mounted fan sticks into the box behind its opening. It
+// is what keeps a fan on one wall clear of a fan on the wall it meets at a
+// corner. The 120 and 140 figures are the measured case depths of the common
+// parts; the rest follow the same 0.19 of diameter the print designs use.
+//
+// Known weakness: that ratio runs thin at the small sizes. Many 80 and 92 mm
+// fans are 25 mm deep in the flesh, against the 15.2 and 17.48 below, so every
+// clearance derived from them is optimistic for those parts. Raising them would
+// part company with tempestFanBodyDepth in domain/designs/tempest/shared.ts,
+// which is why it has not been done; change both together or not at all.
 export const fanSpecs: readonly FanSpec[] = [
-  { diameter: 40, screwSpacing: 32.5, cutClearance: 4 },
-  { diameter: 60, screwSpacing: 50, cutClearance: 4 },
-  { diameter: 80, screwSpacing: 71.5, cutClearance: 4 },
-  { diameter: 92, screwSpacing: 82.5, cutClearance: 4 },
-  { diameter: 120, screwSpacing: 105, cutClearance: 4 },
-  { diameter: 140, screwSpacing: 125, cutClearance: 4 },
+  { diameter: 40, screwSpacing: 32.5, cutClearance: 4, bodyDepth: 7.6 },
+  { diameter: 60, screwSpacing: 50, cutClearance: 4, bodyDepth: 11.4 },
+  { diameter: 80, screwSpacing: 71.5, cutClearance: 4, bodyDepth: 15.2 },
+  { diameter: 92, screwSpacing: 82.5, cutClearance: 4, bodyDepth: 17.48 },
+  { diameter: 120, screwSpacing: 105, cutClearance: 4, bodyDepth: 25 },
+  { diameter: 140, screwSpacing: 125, cutClearance: 4, bodyDepth: 27 },
 ];
 
 // ##############################
@@ -57,6 +67,8 @@ export type FanSpec = {
   diameter: FanDiameter;
   screwSpacing: Millimeters;
   cutClearance: Millimeters;
+  // How far the fan body projects behind its mounting face.
+  bodyDepth: Millimeters;
 };
 
 export const fanColors = ["black", "beige"] as const;

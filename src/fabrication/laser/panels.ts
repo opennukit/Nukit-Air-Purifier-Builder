@@ -110,6 +110,12 @@ export function createAirPurifierCutPanels(settings: PurifierSettings): CutPanel
   const fingerHoleInset = (settings.cutting.joints.finger.holeOffsetMultiplier + 0.5) * thickness;
   const rearFanWallY = rearFanWallCenterY(filterCount, chamberHeight, rearWallHeight);
 
+  // Corner clearance: a fan body projects into the box, so a fan near a corner has
+  // to clear the body of any fan on the wall it meets there. The same plan the
+  // build summary uses, so the count reported and the openings cut always agree.
+  const wallFanPlan = planWallFans(settings, width, workingDepth);
+  const insetsFor = (wall: FanWall): FanEndInsets | null => wallFanPlan.insets[wall];
+
   panels.push(
     createFanWallPanel({
       id: "top-fan-wall",
@@ -117,6 +123,7 @@ export function createAirPurifierCutPanels(settings: PurifierSettings): CutPanel
       width: fanWallWidth,
       height: rearWallHeight,
       requestedFans: settings.fan.banks.top,
+      fanEndInsets: insetsFor("top"),
       // Hand cut makes the rear wall span the FULL chamber, so centering the fans
       // on the wall (rearWallHeight / 2) drops them into the filter zone. Center
       // them on the fan-clear zone instead, matching the bottom and side walls. The
@@ -146,6 +153,7 @@ export function createAirPurifierCutPanels(settings: PurifierSettings): CutPanel
       width: fanWallWidth,
       height: chamberHeight,
       requestedFans: settings.fan.banks.bottom,
+      fanEndInsets: insetsFor("bottom"),
       fanCenterY: fanCenterYForWall(filterCount, chamberHeight, thickness, filterHeight, fanDiameter, handCut),
       settings,
       edges: structuralEdges("ffff"),
@@ -190,6 +198,7 @@ export function createAirPurifierCutPanels(settings: PurifierSettings): CutPanel
       width: workingDepth,
       height: chamberHeight,
       requestedFans: settings.fan.banks.left,
+      fanEndInsets: insetsFor("left"),
       edgeSpec: handCut ? edgeSectionsFor("eeee") : [bottomEdge, edgeSections("h"), topEdge, leftEdge],
       settings,
       filterFingerHoleRows: handCut ? [] : createFilterFingerHoleRows(geometry.filterFingerHoleYs, bottomEdge, topEdge),
@@ -222,6 +231,7 @@ export function createAirPurifierCutPanels(settings: PurifierSettings): CutPanel
       width: workingDepth,
       height: chamberHeight,
       requestedFans: settings.fan.banks.right,
+      fanEndInsets: insetsFor("right"),
       edgeSpec: handCut ? edgeSectionsFor("eeee") : [bottomEdge, edgeSections("h"), topEdge, leftEdge],
       settings,
       filterFingerHoleRows: handCut ? [] : createFilterFingerHoleRows(geometry.filterFingerHoleYs, bottomEdge, topEdge),
@@ -366,17 +376,28 @@ export function createAirPurifierCutPanels(settings: PurifierSettings): CutPanel
   }
 
   if (filterCount === 1) {
+    // The grid is held clear of any wall that carries fans, which can leave it
+    // off center. The plate is a plain rectangle that would mount either way
+    // round, so an off-center one says so on the part: the offset is deliberate,
+    // and the 3D view shows which way up it goes.
+    const backPlateGrid =
+      backPlateFans !== 0
+        ? createBackPlateFanGrid(width, workingDepth, backPlateFans, settings, wallFanPlan.counts)
+        : { cuts: [] as CutFeature[], shifted: false };
+    const backPlateName = backPlateGrid.shifted
+      ? "Back plate (offset grid)"
+      : "Back plate (fans)";
     panels.push(
       rectangularPanel({
         id: "closed-back-panel",
-        name: backPlateFans !== 0 ? "Back plate (fans)" : "Closed back panel",
+        name: backPlateFans !== 0 ? backPlateName : "Closed back panel",
         width,
         height: workingDepth,
         edges: structuralEdges("hhhh"),
         thickness,
         kerfFit: settings.cutting.kerfFit,
         jointSettings: settings.cutting.joints,
-        cuts: backPlateFans !== 0 ? createBackPlateFanGrid(width, workingDepth, backPlateFans, settings) : [],
+        cuts: backPlateGrid.cuts,
         assembly: {
           type: "placed",
           role: "closed-back",
@@ -404,47 +425,125 @@ export function createAirPurifierCutPanels(settings: PurifierSettings): CutPanel
 // offer 0..max like the 3D-print bottom plate. Mirrors createBackPlateFanGrid's grid.
 export function laserBackPlateFanMax(settings: PurifierSettings): number {
   const geometry = createAirPurifierGeometry(settings);
-  const fanDiameter = settings.fan.spec.diameter;
-  const minEdge = settings.cutting.materialThickness + fanDiameter / 2;
-  const pitch = fanDiameter + repackedFanGap;
-  return (
-    backFansPerSide(geometry.filterDimensions.width, minEdge, pitch) *
-    backFansPerSide(geometry.workingDepth, minEdge, pitch)
-  );
+  const wallCounts = planWallFans(settings, geometry.filterDimensions.width, geometry.workingDepth).counts;
+  const limits = backPlateGridLimits(settings, geometry.filterDimensions.width, geometry.workingDepth, wallCounts);
+  return limits.x.count * limits.y.count;
 }
 
-function createBackPlateFanGrid(width: number, height: number, requested: number, settings: PurifierSettings): CutFeature[] {
+type BackGridAxis = {
+  readonly low: number;
+  readonly high: number;
+  readonly count: number;
+};
+
+type BackGridLimits = {
+  readonly pitch: number;
+  readonly x: BackGridAxis;
+  readonly y: BackGridAxis;
+};
+
+// How close a back-plate fan may sit to each edge of the plate. A back fan
+// projects its body forward off the plate and a wall fan projects its body inward
+// off its wall, so near a wall that carries fans the two bodies share the same
+// space unless the grid is held clear. The plate's nominal rectangle IS the box
+// cavity, so each edge is the matching wall's inner face and the same corner
+// inset the side walls use applies here with no thickness to add.
+function backPlateGridLimits(
+  settings: PurifierSettings,
+  width: number,
+  height: number,
+  wallCounts: Record<FanWall, number>,
+): BackGridLimits {
   const fanDiameter = settings.fan.spec.diameter;
-  const t = settings.cutting.materialThickness;
-  const minEdge = t + fanDiameter / 2;
+  const plain = settings.cutting.materialThickness + fanDiameter / 2;
+  // Thick hand-cut stock can already clear a fan body on its own.
+  const corner = Math.max(plain, cornerFanInset(settings));
   const pitch = fanDiameter + repackedFanGap;
-  const maxCols = backFansPerSide(width, minEdge, pitch);
-  const maxRows = backFansPerSide(height, minEdge, pitch);
+  const axis = (length: number, lowFans: number, highFans: number): BackGridAxis => {
+    const low = lowFans > 0 ? corner : plain;
+    const high = highFans > 0 ? corner : plain;
+    if (low === plain && high === plain) {
+      // No fanned wall on this axis, so keep the original arithmetic exactly.
+      return { low, high, count: backFansPerSide(length, plain, pitch) };
+    }
+    const span = length - low - high;
+    return { low, high, count: span < 0 ? 0 : Math.max(0, Math.floor(1 + (span + 1e-6) / pitch)) };
+  };
+  // Plate x=0 meets the left wall and x=width the right; y=0 meets the bottom
+  // fan wall and y=height the top.
+  return {
+    pitch,
+    x: axis(width, wallCounts.left, wallCounts.right),
+    y: axis(height, wallCounts.bottom, wallCounts.top),
+  };
+}
+
+// How far the whole grid slides along one axis so its outermost fan clears a
+// fanned wall. Zero whenever the centered block already clears, which keeps every
+// unaffected plate exactly where it was.
+function backGridAxisOffset(count: number, length: number, pitch: number, axis: BackGridAxis): number {
+  if (count <= 0) {
+    return 0;
+  }
+  const total = count <= 1 ? 0 : (count - 1) * pitch;
+  const first = count === 1 ? length / 2 : (length - total) / 2;
+  // Symmetric limits mean no fanned wall on this axis, so nothing moves.
+  if (axis.low === axis.high) {
+    return 0;
+  }
+  const lowest = axis.low;
+  // An exact fit can land a hair under `lowest` through floating point, which
+  // would otherwise fall back to the centered block and keep the collision. The
+  // count already proved the row fits, so clamp rather than give up.
+  const highest = Math.max(lowest, length - axis.high - total);
+  return clamp(first, lowest, highest) - first;
+}
+
+function createBackPlateFanGrid(
+  width: number,
+  height: number,
+  requested: number,
+  settings: PurifierSettings,
+  wallCounts: Record<FanWall, number>,
+): { cuts: CutFeature[]; shifted: boolean } {
+  const fanDiameter = settings.fan.spec.diameter;
+  const limits = backPlateGridLimits(settings, width, height, wallCounts);
+  const pitch = limits.pitch;
+  const maxCols = limits.x.count;
+  const maxRows = limits.y.count;
   const maximum = maxCols * maxRows;
   if (maximum <= 0) {
-    return [];
+    return { cuts: [], shifted: false };
   }
   const target = requested < 0 ? maximum : Math.min(requested, maximum);
   if (target <= 0) {
-    return [];
+    return { cuts: [], shifted: false };
   }
 
   const centers: { cx: number; cy: number }[] = [];
+  let xOffset = 0;
+  let yOffset = 0;
   if (target >= maximum) {
+    xOffset = backGridAxisOffset(maxCols, width, pitch, limits.x);
+    yOffset = backGridAxisOffset(maxRows, height, pitch, limits.y);
     const xs = centeredGridPositions(maxCols, width, pitch);
     const ys = centeredGridPositions(maxRows, height, pitch);
     for (const cy of ys) {
       for (const cx of xs) {
-        centers.push({ cx, cy });
+        centers.push({ cx: cx + xOffset, cy: cy + yOffset });
       }
     }
   } else {
     const { rows } = chooseBackGrid(target, maxCols, maxRows);
     const rowCounts = distributeBackRows(target, rows);
+    // The block slides as one piece, so the shift comes off the widest row.
+    const widest = rowCounts.reduce((most, count) => Math.max(most, count), 0);
+    xOffset = backGridAxisOffset(widest, width, pitch, limits.x);
+    yOffset = backGridAxisOffset(rows, height, pitch, limits.y);
     const ys = centeredGridPositions(rows, height, pitch);
     rowCounts.forEach((rowCount, rowIndex) => {
       for (const cx of centeredGridPositions(rowCount, width, pitch)) {
-        centers.push({ cx, cy: ys[rowIndex] });
+        centers.push({ cx: cx + xOffset, cy: ys[rowIndex] + yOffset });
       }
     });
   }
@@ -461,7 +560,8 @@ function createBackPlateFanGrid(width: number, height: number, requested: number
       }
     }
   }
-  return cuts;
+  const moved = Math.abs(xOffset) > 1e-6 || Math.abs(yOffset) > 1e-6;
+  return { cuts, shifted: moved };
 }
 
 // The honeycomb fan grill spec for the current design, or undefined when the
@@ -555,8 +655,140 @@ function backGridLess(a: readonly number[], b: readonly number[]): boolean {
 // Fan Wall Panels
 // #######################################
 
-export function resolveFanCount(requestedFans: FanCountRequest, length: number, fanDiameter: FanDiameter): number {
-  const maxFans = Math.max(0, Math.floor((length - 20) / (fanDiameter + 10)));
+// How far a fan center must sit in from each end of its wall. A fan body projects
+// into the box behind its opening, so where two fanned walls meet, the fan nearest
+// that corner has to clear the neighbor's body. Ends that meet a fan-free wall
+// keep the plain edge gap instead. See fanEndInsets.
+export type FanEndInsets = {
+  readonly low: number;
+  readonly high: number;
+};
+
+// Plain end: the fan center sits a radius plus the usual 10 mm edge gap in.
+export function plainFanInset(fanDiameter: number): number {
+  return fanDiameter / 2 + 10;
+}
+
+// Clearance left between a fan opening and the neighboring fan's body (mm),
+// matching the 3D print back-fan-to-wall-fan allowance.
+const fanBodyClearance = 1;
+
+// Corner end: the neighbor fan's body depth plus this fan's own radius. Measured
+// from the panel's nominal end, which already sits at the neighbor's inner face,
+// so unlike the 3D print frame there is no wall thickness to add.
+export function cornerFanInset(settings: PurifierSettings): number {
+  return settings.fan.spec.bodyDepth + settings.fan.spec.diameter / 2 + fanBodyClearance;
+}
+
+// Which wall each end of a given wall runs into. The two fan walls run left to
+// right, so their low end meets the left side wall; the two side walls run top to
+// bottom, so their low end meets the top fan wall. Verified against the assembly
+// placements, which rotate the side walls a quarter turn.
+const fanWallNeighbors = {
+  top: { low: "left", high: "right" },
+  bottom: { low: "left", high: "right" },
+  left: { low: "top", high: "bottom" },
+  right: { low: "top", high: "bottom" },
+} as const;
+
+export type FanWall = keyof typeof fanWallNeighbors;
+
+function wallSpan(wall: FanWall, settings: PurifierSettings, filterWidth: number, workingDepth: number): number {
+  if (wall !== "top" && wall !== "bottom") {
+    return workingDepth;
+  }
+  // Hand cut fan walls lap outside the side walls, so they run wider than the
+  // filter. Matches fanWallWidth in createAirPurifierCutSheet.
+  const handCut = settings.design.type === "laser-cut" && settings.design.cutStyle === "hand";
+  return handCut ? filterWidth + 2 * settings.cutting.materialThickness : filterWidth;
+}
+
+// End insets for one wall, given which of its neighbors actually carry fans.
+// Null when neither neighbor has fans, which leaves the original even spread in
+// place so a wall that meets no fan at either corner is completely untouched.
+export function fanEndInsets(
+  wall: FanWall,
+  settings: PurifierSettings,
+  neighborHasFans: (neighbor: FanWall) => boolean,
+): FanEndInsets | null {
+  // Two fans meeting at a corner collide only when BOTH sit within a body depth
+  // of it, so clearing one of the pair is enough. Only the side walls move, which
+  // also stops two short walls from insetting each other down to no fans at all.
+  if (wall === "top" || wall === "bottom") {
+    return null;
+  }
+  const neighbors = fanWallNeighbors[wall];
+  const lowIsCorner = neighborHasFans(neighbors.low);
+  const highIsCorner = neighborHasFans(neighbors.high);
+  if (!lowIsCorner && !highIsCorner) {
+    return null;
+  }
+  const corner = cornerFanInset(settings);
+  const plain = plainFanInset(settings.fan.spec.diameter);
+  return {
+    low: lowIsCorner ? corner : plain,
+    high: highIsCorner ? corner : plain,
+  };
+}
+
+export type WallFanPlan = {
+  readonly counts: Record<FanWall, number>;
+  readonly insets: Record<FanWall, FanEndInsets | null>;
+};
+
+// Fan counts and end insets for all four walls, resolved together so the summary
+// and the cut panels can never disagree. The first pass ignores corner clearance
+// purely to learn which walls carry fans at all; the insets that implies are then
+// used for the real counts AND handed to the panels, so both sides work from the
+// same numbers.
+export function planWallFans(
+  settings: PurifierSettings,
+  filterWidth: number,
+  workingDepth: number,
+): WallFanPlan {
+  const diameter = settings.fan.spec.diameter;
+  const walls: readonly FanWall[] = ["top", "bottom", "left", "right"];
+  const span = (wall: FanWall): number => wallSpan(wall, settings, filterWidth, workingDepth);
+  const unconstrained = {} as Record<FanWall, number>;
+  for (const wall of walls) {
+    unconstrained[wall] = resolveFanCount(settings.fan.banks[wall], span(wall), diameter);
+  }
+  const insets = {} as Record<FanWall, FanEndInsets | null>;
+  const counts = {} as Record<FanWall, number>;
+  for (const wall of walls) {
+    insets[wall] = fanEndInsets(wall, settings, (neighbor) => unconstrained[neighbor] > 0);
+    counts[wall] = resolveFanCount(settings.fan.banks[wall], span(wall), diameter, insets[wall]);
+  }
+  return { counts, insets };
+}
+
+export function resolveWallFanCounts(
+  settings: PurifierSettings,
+  filterWidth: number,
+  workingDepth: number,
+): Record<FanWall, number> {
+  return planWallFans(settings, filterWidth, workingDepth).counts;
+}
+
+// Fans that fit between the two end insets at the minimum pitch.
+function insetFanCapacity(length: number, fanDiameter: FanDiameter, insets: FanEndInsets): number {
+  const span = length - insets.low - insets.high;
+  if (span < 0) {
+    return 0;
+  }
+  return Math.floor((span + 1e-6) / (fanDiameter + repackedFanGap)) + 1;
+}
+
+export function resolveFanCount(
+  requestedFans: FanCountRequest,
+  length: number,
+  fanDiameter: FanDiameter,
+  insets: FanEndInsets | null = null,
+): number {
+  const evenSpreadMax = Math.max(0, Math.floor((length - 20) / (fanDiameter + 10)));
+  // Corner clearance can only ever take a fan away, never add one.
+  const maxFans =
+    insets === null ? evenSpreadMax : Math.min(evenSpreadMax, insetFanCapacity(length, fanDiameter, insets));
   if (requestedFans.type === "auto") {
     return maxFans;
   }
@@ -569,6 +801,7 @@ function createFanWallPanel(input: {
   width: number;
   height: number;
   requestedFans: FanCountRequest;
+  fanEndInsets?: FanEndInsets | null;
   fanCenterY: number;
   settings: PurifierSettings;
   edges?: RectPanelEdges;
@@ -576,7 +809,7 @@ function createFanWallPanel(input: {
   cordHole?: CircleCut | null;
   assembly: CutPanelAssembly;
 }): CutPanelDraft {
-  const fanCuts = createFanCuts(input.width, input.height, input.requestedFans, input.settings, input.fanCenterY, input.cordHole);
+  const fanCuts = createFanCuts(input.width, input.height, input.requestedFans, input.settings, input.fanCenterY, input.cordHole, input.fanEndInsets ?? null);
   return rectangularPanel({
     id: input.id,
     name: input.name,
@@ -601,6 +834,7 @@ function createSideWallPanel(input: {
   width: number;
   height: number;
   requestedFans: FanCountRequest;
+  fanEndInsets?: FanEndInsets | null;
   edgeSpec: RectPanelEdges;
   settings: PurifierSettings;
   filterFingerHoleRows: readonly FilterFingerHoleRow[];
@@ -619,7 +853,7 @@ function createSideWallPanel(input: {
       input.settings.fan.spec.diameter,
       sideWallHandCut,
     );
-  const fanCuts = createFanCuts(input.width, input.height, input.requestedFans, input.settings, fanCenterY, input.cordHole);
+  const fanCuts = createFanCuts(input.width, input.height, input.requestedFans, input.settings, fanCenterY, input.cordHole, input.fanEndInsets ?? null);
   return rectangularPanel({
     id: input.id,
     name: input.name,
@@ -699,6 +933,17 @@ const cordFanClearance = 1;
 // Gap left between adjacent fans when they are re-packed to make room for a cord.
 const repackedFanGap = 10;
 
+// Fan centers spread evenly between the first and last allowed center, so the
+// row sits as far from each end as the insets demand and the leftover room goes
+// into the gaps between fans.
+function spreadBetween(lo: number, hi: number, fanCount: number): number[] {
+  if (fanCount === 1) {
+    return [(lo + hi) / 2];
+  }
+  const pitch = (hi - lo) / (fanCount - 1);
+  return Array.from({ length: fanCount }, (_, index) => lo + index * pitch);
+}
+
 // Fan-centre positions along a wall. Normally the fans are spread evenly, but if
 // they would collide with the cord, they are re-packed closer together (minimum
 // spacing, centred) and slid clear of the cord — exactly like the 3D print model
@@ -709,17 +954,25 @@ function fanCenterXs(
   fanCount: number,
   fanDiameter: number,
   keepOut: { x: number; reach: number } | null,
+  insets: FanEndInsets | null = null,
 ): number[] {
-  const segment = (length - 20) / fanCount;
-  const spread = Array.from({ length: fanCount }, (_, index) => 10 + segment / 2 + index * segment);
+  // With no corner clearance in play the row keeps its original even spread, so
+  // every design that does not meet a fanned wall at a corner is untouched.
+  const spread =
+    insets === null
+      ? (() => {
+          const segment = (length - 20) / fanCount;
+          return Array.from({ length: fanCount }, (_, index) => 10 + segment / 2 + index * segment);
+        })()
+      : spreadBetween(insets.low, length - insets.high, fanCount);
   if (keepOut === null || !spread.some((cx) => Math.abs(cx - keepOut.x) < keepOut.reach)) {
     return spread;
   }
   const pitch = fanDiameter + repackedFanGap;
   const groupWidth = (fanCount - 1) * pitch;
   const edge = fanDiameter / 2 + 4;
-  const loFirst = edge;
-  const hiFirst = length - edge - groupWidth;
+  const loFirst = insets === null ? edge : insets.low;
+  const hiFirst = (insets === null ? length - edge : length - insets.high) - groupWidth;
   if (hiFirst < loFirst) {
     return spread; // not enough room to re-pack; leave the even spread
   }
@@ -808,10 +1061,11 @@ function createFanCuts(
   settings: PurifierSettings,
   centerY: number,
   cord?: CircleCut | null,
+  insets: FanEndInsets | null = null,
 ): CutFeature[] {
   const fanDiameter = settings.fan.spec.diameter;
   const kerfFit = settings.cutting.kerfFit;
-  const fanCount = resolveFanCount(requestedFans, length, fanDiameter);
+  const fanCount = resolveFanCount(requestedFans, length, fanDiameter, insets);
   if (fanCount === 0) {
     return [];
   }
@@ -825,7 +1079,7 @@ function createFanCuts(
   // Only avoid the cord horizontally if it actually shares the fan row's height.
   const reach = fanDiameter / 2 + (cord?.radius ?? 0) + cordFanClearance;
   const keepOut = cord && Math.abs(cord.cy - center) < reach ? { x: cord.cx, reach } : null;
-  const xs = fanCenterXs(length, fanCount, fanDiameter, keepOut);
+  const xs = fanCenterXs(length, fanCount, fanDiameter, keepOut, insets);
 
   for (let index = 0; index < fanCount; index += 1) {
     const cx = xs[index];

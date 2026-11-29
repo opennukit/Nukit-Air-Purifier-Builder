@@ -21,7 +21,7 @@ import { matchTopology } from "@/domain/designs/tempest/topology";
 import { createAirPurifierGeometry } from "@/domain/purifier/geometry";
 import type { CutPanel } from "@/fabrication/laser/cutGeometry";
 import { cutPanelsCordThroughFan } from "@/fabrication/laser/cutGeometry";
-import { createAirPurifierCutSheet, resolveFanCount, laserBackPlateFanMax } from "@/fabrication/laser/panels";
+import { createAirPurifierCutSheet, resolveWallFanCounts, laserBackPlateFanMax } from "@/fabrication/laser/panels";
 import { createTempestSettingsFromConfiguration } from "@/fabrication/printing/designs/tempest/settings";
 import { renderBoxesDocumentSvg } from "@/ports/boxes/svg";
 import { renderBoxesDocumentDxf } from "@/ports/boxes/dxf";
@@ -78,12 +78,14 @@ export function createLayout(input: RawPurifierSettings | PurifierDraft): Layout
   const configuration = normalizeSettings(settingsDraft);
   const geometry = createAirPurifierGeometry(configuration);
   const fabrication = createLayoutFabricationPlan(configuration);
-  const resolvedFans: ResolvedFanBanks = {
-    top: resolveFanCount(configuration.fan.banks.top, geometry.filterDimensions.width, configuration.fan.spec.diameter),
-    bottom: resolveFanCount(configuration.fan.banks.bottom, geometry.filterDimensions.width, configuration.fan.spec.diameter),
-    left: resolveFanCount(configuration.fan.banks.left, geometry.workingDepth, configuration.fan.spec.diameter),
-    right: resolveFanCount(configuration.fan.banks.right, geometry.workingDepth, configuration.fan.spec.diameter),
-  };
+  // Same resolver the cut panels use, so the fan count shown here, the CADR it
+  // feeds, and the openings actually cut can never drift apart when corner
+  // clearance drops a fan.
+  const resolvedFans: ResolvedFanBanks = resolveWallFanCounts(
+    configuration,
+    geometry.filterDimensions.width,
+    geometry.workingDepth,
+  );
   const fans = createBuildFanSummary(
     configuration,
     resolvedFans,

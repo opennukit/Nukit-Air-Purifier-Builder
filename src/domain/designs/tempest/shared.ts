@@ -287,6 +287,10 @@ export type TempestSettings = {
 // Shared Fan Sizing
 // #######################################
 
+// Keep these in step with the bodyDepth column of fanSpecs in
+// domain/purifier/fans.ts, which the laser corner clearance reads. They are
+// deliberately not imported: this module is the leaf the plan modules build on
+// and it takes a raw diameter, including ones outside the fan catalog.
 export function tempestFanBodyDepth(fanDiameter: Millimeters): Millimeters {
   if (fanDiameter === 120) {
     return 25;
