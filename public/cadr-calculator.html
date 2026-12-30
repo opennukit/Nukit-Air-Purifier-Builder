@@ -180,7 +180,7 @@
             <div class="field">
               <label for="size">Filter size</label>
               <select id="size"></select>
-              <div class="hint">Same options as the builder. All are MERV-13 except STARKVIND (a PM2.5 filter), whose different media makes its estimate rougher.</div>
+              <div class="hint">The builder's MERV-13 sizes, plus STARKVIND (a PM2.5 filter), whose different media makes its estimate rougher. The builder's European HVAC panel is not listed, because this page's math assumes MERV-13 media.</div>
             </div>
 
             <div class="field wide" id="customWrap" style="display:none">
@@ -302,7 +302,7 @@
         var FA = 4.7302e-7, FB = 3.3752e-4;         // MERV-13 resistance: dP[inH2O] = A*V^2 + B*V
         var MERV13_EFF = (0.62 + 0.87 + 0.95) / 3;   // single-pass, averaged 0.3-10 um
 
-        // Filter size presets, same list as the builder (id, label, w, d, t in mm).
+        // Filter size presets, the builder's list minus the graded European panel (id, label, w, d, t in mm).
         var SIZES = [
           { id: "starkvind", label: "STARKVIND (365 x 285 x 35 mm)", w: 365, d: 285, t: 35 },
           { id: "starkvind-1x2", label: "STARKVIND 1x2 (730 x 285 x 35 mm)", w: 730, d: 285, t: 35 },

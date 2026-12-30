@@ -223,6 +223,10 @@ export type FilterAreaModel = "direct" | "furnace";
 export type FilterCadrCalibration = {
   readonly cls?: string;
   readonly eff?: number;
+  // Single-pass efficiency for the box-fan cube model, which works on a PM1/smoke basis
+  // (see cubeEff). Supply it when eff is a mean across coarser bands, since that mean
+  // would overstate the filter there. Omitted means eff is used for both models.
+  readonly boxEff?: number;
   readonly res?: number;
   readonly area?: FilterAreaModel;
   // The media resistance curve (e.g. a FILTER_CURVES entry) when the filter is not the
@@ -370,10 +374,11 @@ const CUBE_REF_2IN: FilterDims = { w: 495, l: 495, t: 44 };
 
 // Single-pass efficiency at box-fan face velocity (PM1/smoke basis): MERV-13 eases to
 // ~0.43 (1") / ~0.50 (2") at that high velocity, but a calibrated high-grade filter
-// keeps its own measured rating.
+// keeps its own measured rating, on the same PM1 basis where it supplies one (boxEff).
 function cubeEff(f: FilterDims, calibration?: FilterCadrCalibration): number {
-  if (calibration?.eff !== undefined) {
-    return calibration.eff;
+  const calibrated = calibration?.boxEff ?? calibration?.eff;
+  if (calibrated !== undefined) {
+    return calibrated;
   }
   return f.t >= 30 ? 0.5 : 0.43;
 }

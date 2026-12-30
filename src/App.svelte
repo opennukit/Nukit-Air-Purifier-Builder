@@ -839,6 +839,16 @@
   // Performance view helpers
   // ##############################
 
+  // A filter rated by several published figures shows what its headline is the mean of,
+  // since the badge names only one of them (ePM1 55% beside a 68% headline).
+  function efficiencyDetailLine(estimate: CadrEstimate): string {
+    const bands = estimate.efficiencyBreakdown;
+    if (estimate.filterClass === undefined || estimate.filterClass === "MERV-13" || bands.length < 2) {
+      return "single-pass capture";
+    }
+    return `single-pass, average of ${bands.map((band) => Math.round(band.value * 100)).join(" / ")}%`;
+  }
+
   function achVerdictText(ach: number): string {
     if (ach >= 5) return "excellent (≥5 ACH)";
     if (ach >= 3) return "good (3 to 5 ACH)";
@@ -1560,7 +1570,7 @@
           <a class="perf-tile" href="methodology.html#filter-efficiency" target="_blank" rel="noopener">
             <span class="perf-k">Filter efficiency <span class="perf-badge">{cadr.filterClass ?? "MERV-13"}</span></span>
             <span class="perf-v">{Math.round(cadr.filterEfficiency * 100)}<small> %</small></span>
-            <span class="perf-sub">single-pass capture</span>
+            <span class="perf-sub">{efficiencyDetailLine(cadr)}</span>
           </a>
           <a class="perf-tile" href="methodology.html#power" target="_blank" rel="noopener">
             <span class="perf-k">Total current draw</span>

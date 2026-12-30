@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { FILTER_CURVES, cadrInternals, CFM_PER_M3H, type FilterCadrCalibration } from "@/domain/purifier/cadr";
+import { BOX_FAN_MODELS, estimateBoxCadr, FILTER_CURVES, cadrInternals, CFM_PER_M3H, type FilterCadrCalibration } from "@/domain/purifier/cadr";
 import {
   euroPanelGrades,
   filterSizePresets,
@@ -73,11 +73,25 @@ describe("European HVAC panel grades", () => {
     // The baseline's headline figure is the mean of three particle-size bands, so
     // these have to be the mean of their three published ISO figures too. Using the
     // ePM1 figure alone reads as a far worse filter than a 1 inch furnace panel in
-    // PC mode while reading as a better one in box-fan mode, purely from the basis.
+    // PC mode, purely from the basis.
     expect(euroPanelGrades[0].cadr.eff).toBeCloseTo((0.55 + 0.65 + 0.85) / 3, 10);
     expect(euroPanelGrades[1].cadr.eff).toBeCloseTo((0.83 + 0.88 + 0.96) / 3, 10);
     // And the published figures stay visible rather than hiding behind the mean.
     expect(euroPanelGrades[1].cadr.breakdown?.map((band) => band.value)).toEqual([0.83, 0.88, 0.96]);
+  });
+
+  test("box-fan mode rates the panel on the fine-particle basis the furnace filters use", () => {
+    // The box-fan model rates MERV-13 at 0.43 to 0.50 on a PM1/smoke basis, so the
+    // three-band mean would put the F7 grade above a 2 inch MERV-13 it should trail.
+    const boxCadr = (filter: { w: number; l: number; t: number }, calibration?: FilterCadrCalibration) =>
+      estimateBoxCadr({ nFilters: 4, filter, speed: 2, shroud: true, preset: BOX_FAN_MODELS[0], calibration });
+    const panel = { w: 592, l: 592, t: 48 };
+    const f7 = boxCadr(panel, euroPanelGrades[0].cadr);
+    const f9 = boxCadr(panel, euroPanelGrades[1].cadr);
+    expect(f7.filterEfficiency).toBe(0.55);
+    expect(f9.filterEfficiency).toBe(0.83);
+    expect(f7.cadrCfm).toBeLessThan(boxCadr({ w: 495, l: 495, t: 44 }).cadrCfm);
+    expect(f9.cadrCfm).toBeGreaterThan(f7.cadrCfm);
   });
 
   test("the panel does not read as worse than a plain furnace filter", () => {

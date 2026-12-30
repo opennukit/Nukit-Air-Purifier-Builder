@@ -79,7 +79,7 @@ const STARKVIND_CADR: FilterCadrCalibration = { cls: "EPA12", eff: 0.99, res: 1.
 //
 // area is "direct" because this is a framed panel with its own rated pressure drop,
 // not a furnace filter whose media area has to be inferred from the frame. On the
-// plain 592 x 592 face that reproduces the 2.30 m/s standard test velocity exactly,
+// plain 592 x 592 face the rated flows work out to 2.30 m/s for F7 and 1.98 m/s for F9,
 // so the Performance view reports a face velocity that can be checked against the
 // datasheet. res is then the multiplier on the MERV-13 baseline curve that lands the
 // model on the published drop at that rated flow.
@@ -88,8 +88,12 @@ const STARKVIND_CADR: FilterCadrCalibration = { cls: "EPA12", eff: 0.99, res: 1.
 // MERV-13 baseline builds its own headline efficiency (MERV13_EFF averages its three
 // particle-size bands). Using the ePM1 figure alone would be a different basis from
 // the baseline every other preset here is measured against, and would rank this panel
-// below a 1 inch furnace filter in PC mode while ranking it above one in box-fan mode.
-// The published figures are kept in breakdown so the badge still shows them.
+// far below a 1 inch furnace filter in PC mode. The published figures are kept in
+// breakdown so the efficiency tile can show what the mean is made of.
+//
+// boxEff is the ePM1 figure alone, because the box-fan model rates the furnace filters
+// on a PM1/smoke basis (0.43 to 0.50) rather than on the three-band mean. Using the
+// mean there ranked the F7 grade above a 2 inch MERV-13 purely from the basis.
 //
 // Note F9 is finer than the intermediate F8 grade (2900 m3/h / 160 Pa) AND easier
 // flowing per unit face velocity, because it carries more media area, so F8 is
@@ -97,6 +101,7 @@ const STARKVIND_CADR: FilterCadrCalibration = { cls: "EPA12", eff: 0.99, res: 1.
 const EURO_PANEL_EPM1_55: FilterCadrCalibration = {
   cls: "ePM1 55%",
   eff: (0.55 + 0.65 + 0.85) / 3,
+  boxEff: 0.55,
   res: 1.77,
   area: "direct",
   breakdown: [
@@ -108,6 +113,7 @@ const EURO_PANEL_EPM1_55: FilterCadrCalibration = {
 const EURO_PANEL_EPM1_80: FilterCadrCalibration = {
   cls: "ePM1 80%",
   eff: (0.83 + 0.88 + 0.96) / 3,
+  boxEff: 0.83,
   res: 2.366,
   area: "direct",
   breakdown: [

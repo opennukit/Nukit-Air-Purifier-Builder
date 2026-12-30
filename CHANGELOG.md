@@ -14,15 +14,19 @@ committed; the build (`bun run build`) and full test suite (`bun test`) pass.
   feeds the performance estimate only and never changes the cut geometry.
 - Each grade is calibrated from its published rated airflow and initial pressure drop
   (2900 m3/h at 110 Pa for F7, 2500 m3/h at 120 Pa for F9), measured against the plain
-  592 x 592 face, which puts the rated point at the 2.30 m/s standard test velocity.
+  592 x 592 face, where those flows work out to 2.30 m/s for F7 and 1.98 m/s for F9.
 - The finer grade's extra capture outweighs the airflow its extra resistance costs at
   every operating point, so ePM1 80% estimates higher than ePM1 55% despite flowing
   slightly less. The intermediate F8 grade is dominated by F9 on both counts and is
   not offered.
 - Each grade's efficiency is the mean of its three published ISO 16890 figures, the
   same way the MERV-13 baseline averages its three particle-size bands, so the
-  estimate is comparable with the other filters in the list. The three figures are
-  shown individually in the efficiency breakdown.
+  estimate is comparable with the other filters in the list. The efficiency tile shows
+  the three figures under the average.
+- With a box fan the estimate uses the ePM1 figure alone, because that model rates the
+  other filters on fine particles only.
+- The methodology page covers the new filter, and the CADR calculator page now says
+  that it does not include it.
 - The parts list now names the chosen grade alongside the filter size.
 - Share links carry the grade (token version 3). Links made before this keep working
   and resolve to the size's default grade.

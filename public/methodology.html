@@ -270,8 +270,7 @@
                 The single-pass fraction of particles the media captures. <a href="https://www.ashrae.org" target="_blank" rel="noopener">ANSI/ASHRAE&nbsp;52.2</a>
                 reports MERV efficiency in three particle-size bands: E1 (0.3-1&nbsp;µm), E2 (1-3&nbsp;µm), and E3
                 (3-10&nbsp;µm). This tool uses the published per-band values for a MERV-13 furnace filter
-                (62% / 87% / 95%) and averages them to about <code>81%</code> as the single headline figure; the per-band
-                numbers are shown in the breakdown. The box-fan cube pushes air through the media much faster, so it
+                (62% / 87% / 95%) and averages them to about <code>81%</code> as the single headline figure. The box-fan cube pushes air through the media much faster, so it
                 uses a conservative whole-system single-pass figure instead (0.43 for 1" media, 0.50 for ≥2"),
                 consistent with the 41-58% effective efficiency measured at UC&nbsp;Davis and calibrated so the cube's
                 CADR matches independent room reviews.
@@ -281,6 +280,13 @@
                 is not a furnace pleat, so it is modeled with its own rated single-pass efficiency and a plain
                 frontal-area resistance, both calibrated so a measured reference box reproduces its published CADR. The
                 Performance panel shows that filter's own grade (for example EPA12) on the efficiency tile.
+              </p>
+              <p>
+                The European HVAC panel (592 x 592 x 48&nbsp;mm) is sold in several grades, so you choose the grade in the
+                builder. Its efficiency is the average of its three published ISO&nbsp;16890 figures (ePM1 / ePM2.5 / ePM10):
+                55 / 65 / 85% for ePM1&nbsp;55% (F7) and 83 / 88 / 96% for ePM1&nbsp;80% (F9). With a box fan it uses the ePM1
+                figure alone, because the box-fan figures above are for fine particles. Its resistance is set to match the
+                published pressure drop: 110&nbsp;Pa at 2900&nbsp;m³/h for F7 and 120&nbsp;Pa at 2500&nbsp;m³/h for F9.
               </p>
               <p class="refs">
                 Sources: <a href="https://www.ashrae.org" target="_blank" rel="noopener">ANSI/ASHRAE 52.2 (MERV / E1-E3 bands)</a>;
@@ -419,6 +425,7 @@
               <li>Fan airflow (Q₀) and static pressure (P₀): independent Cybenetics LW-9266 open-loop bench measurements, used in place of manufacturer marketing figures where available.</li>
               <li>Manufacturer specs: Arctic P12/P14, Noctua NF-A12x25/NF-A14x25, be&nbsp;quiet! Silent Wings 4, Cooler&nbsp;Master SickleFlow/MasterFan/Mobius, NZXT F140P, Corsair RS140 MAX (noise and rated current); <a href="https://www.airkinglimited.com/wp-content/uploads/2020/09/9723spec1.pdf" target="_blank" rel="noopener">Air King 9723 spec sheet</a>; Lasko B20200/3723 and Hurricane HGC736501.</li>
               <li>IKEA STARKVIND particle filter: EPA12, rated about 99.5% of PM2.5 (its grade and frontal dimensions drive its calibrated efficiency and resistance).</li>
+              <li>European HVAC panel: Camfil EcoPleat&nbsp;G data sheet, 2024-09-19 revision (rated airflow, initial pressure drop, and ISO&nbsp;16890 efficiencies).</li>
             </ul>
           </section>
 
