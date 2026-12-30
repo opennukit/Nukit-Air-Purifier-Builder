@@ -115,6 +115,10 @@ export type TempestFanSettings = {
   readonly screwHoleDiameter: Millimeters;
   readonly wallRequests: TempestWallMap<TempestFanCountRequest>;
   readonly opening: TempestFanOpening;
+  // Two-filter sandwich only: how many rows of wall fans to stack across the fan
+  // chamber. Omitted means one. Capped at what the chamber width fits, so a stale
+  // request on a narrow chamber falls back rather than overlapping a filter.
+  readonly wallFanRows?: number;
   // Tower-only: toggles the top-panel fan grid. "automatic" (or omitted) keeps
   // the grid; a fixed count of 0 removes the top fans. Ignored by horizontal
   // layouts, which use wallRequests instead.

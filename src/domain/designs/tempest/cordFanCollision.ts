@@ -41,10 +41,10 @@ export function tempestCordFanCollision(model: TempestModel): boolean {
     if (row.positionsAlongWall.length === 0) {
       return false;
     }
-    // The fan row sits at outsideFlangeThickness + localVerticalCenter in box
-    // coordinates; if the cord clears it vertically there is no collision.
-    const fanRowHeight = model.frame.outsideFlangeThickness + model.fanLayout.localVerticalCenter;
-    if (Math.abs(cord.verticalCenter - fanRowHeight) >= reach) {
+    // Each fan row sits at outsideFlangeThickness + its row center in box
+    // coordinates; if the cord clears every row vertically there is no collision.
+    const flange = model.frame.outsideFlangeThickness;
+    if (model.fanLayout.rowVerticalCenters.every((center) => Math.abs(cord.verticalCenter - (flange + center)) >= reach)) {
       return false;
     }
     const localPos = sandwichCordWallLocalPos(cord.wall, cord.positionAlongWall, model.box.width, model.box.depth);

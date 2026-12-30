@@ -143,16 +143,20 @@ function grillFacesSource(model: TempestModel): GrillFace[] {
   const { box, frame } = model;
   return matchTopology(model, {
     sandwich: ({ fanLayout }) => {
-      const z = frame.outsideFlangeThickness + fanLayout.localVerticalCenter;
       const wall = frame.wallThickness / 2;
       // The "Back" grid lies flat in the bottom plate (outward normal -z), centred on
       // its thickness.
       const plateZ = frame.outsideFlangeThickness / 2;
       return [
-        ...fanLayout.walls.front.positionsAlongWall.map((p): GrillFace => ({ centre: [p, wall, z], normal: [0, -1, 0] })),
-        ...fanLayout.walls.back.positionsAlongWall.map((p): GrillFace => ({ centre: [box.width - p, box.depth - wall, z], normal: [0, 1, 0] })),
-        ...fanLayout.walls.left.positionsAlongWall.map((p): GrillFace => ({ centre: [wall, box.depth - p, z], normal: [-1, 0, 0] })),
-        ...fanLayout.walls.right.positionsAlongWall.map((p): GrillFace => ({ centre: [box.width - wall, p, z], normal: [1, 0, 0] })),
+        ...fanLayout.rowVerticalCenters.flatMap((center) => {
+          const z = frame.outsideFlangeThickness + center;
+          return [
+            ...fanLayout.walls.front.positionsAlongWall.map((p): GrillFace => ({ centre: [p, wall, z], normal: [0, -1, 0] })),
+            ...fanLayout.walls.back.positionsAlongWall.map((p): GrillFace => ({ centre: [box.width - p, box.depth - wall, z], normal: [0, 1, 0] })),
+            ...fanLayout.walls.left.positionsAlongWall.map((p): GrillFace => ({ centre: [wall, box.depth - p, z], normal: [-1, 0, 0] })),
+            ...fanLayout.walls.right.positionsAlongWall.map((p): GrillFace => ({ centre: [box.width - wall, p, z], normal: [1, 0, 0] })),
+          ];
+        }),
         ...fanLayout.bottomPlate.positions.map(({ x, y }): GrillFace => ({ centre: [x, y, plateZ], normal: [0, 0, -1] })),
       ];
     },

@@ -119,6 +119,7 @@ export function normalizeSettings(input: PurifierInput): PurifierSettings {
       cornerOffset: normalizeCordHoleCornerOffset(raw.cordHoleCornerOffset),
     },
     fanChamberDepth: normalizeFanChamberDepth(raw.fanChamberDepth),
+    fanRows: normalizeFanRows(raw.fanRows),
     filterFitClearance: normalizeFilterFitClearance(raw.filterFitClearance),
   };
 
@@ -304,6 +305,7 @@ export function createPurifierDraft(
       kerfFit: configuration.cutting.kerfFit,
       joints: configuration.cutting.joints,
       fanChamberDepth: configuration.cutting.fanChamberDepth,
+      fanRows: configuration.cutting.fanRows,
       filterFitClearance: configuration.cutting.filterFitClearance,
     },
     preview: configuration.preview,
@@ -337,6 +339,7 @@ export function serializePurifierDraft(
     materialThickness: draft.cutting.materialThickness,
     kerfFit: draft.cutting.kerfFit,
     fanChamberDepth: draft.cutting.fanChamberDepth,
+    fanRows: draft.cutting.fanRows,
     filterFitClearance: draft.cutting.filterFitClearance,
     fingerWidthMultiplier: draft.cutting.joints.finger.widthMultiplier,
     fingerSpaceMultiplier: draft.cutting.joints.finger.spaceMultiplier,
@@ -536,6 +539,7 @@ function toRawSettings(input: PurifierInput): RawPurifierSettings {
     materialThickness: input.cutting.materialThickness,
     kerfFit: input.cutting.kerfFit,
     fanChamberDepth: input.cutting.fanChamberDepth,
+    fanRows: input.cutting.fanRows,
     fingerWidthMultiplier: input.cutting.joints.finger.widthMultiplier,
     fingerSpaceMultiplier: input.cutting.joints.finger.spaceMultiplier,
     fingerPlayMultiplier: input.cutting.joints.finger.playMultiplier,
@@ -1009,6 +1013,14 @@ function normalizeBoxDepth(value: Millimeters): Millimeters {
 // else (including the -1 sentinel) means Auto (fan-diameter driven).
 function normalizeFanChamberDepth(value: Millimeters): Millimeters {
   return Number.isFinite(value) && value > 0 ? clamp(value, 1, 1000) : -1;
+}
+
+// Rows of wall fans in a two-filter chamber: a whole number from 1 up to the most the
+// widest chamber (1000 mm) could hold of the smallest fan. The model caps it further
+// at what the actual chamber fits. Anything unreadable means one row.
+const MAX_FAN_ROWS = 20;
+function normalizeFanRows(value: number): number {
+  return Number.isFinite(value) ? clamp(Math.round(value), 1, MAX_FAN_ROWS) : 1;
 }
 
 // Alignment-pin hole diameter, in mm. 0 disables the pins entirely; positive

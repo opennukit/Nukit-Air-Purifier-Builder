@@ -1371,7 +1371,9 @@ export class PurifierThreePreview {
       sandwich: (m) => {
         const { fanLayout } = m;
         for (const wall of tempestPreviewWalls) {
-          this.addTempestWallFans(m, pose, fanLayout.walls[wall], fanLayout.localVerticalCenter, fanAppearance, exploded, chunkBoxes);
+          for (const rowCenter of fanLayout.rowVerticalCenters) {
+            this.addTempestWallFans(m, pose, fanLayout.walls[wall], rowCenter, fanAppearance, exploded, chunkBoxes);
+          }
         }
         // The "Back" fan grid on the solid bottom plate (single-filter only).
         const bottomInteriorZ = m.frame.outsideFlangeThickness;

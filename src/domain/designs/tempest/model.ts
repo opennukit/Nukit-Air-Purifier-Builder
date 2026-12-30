@@ -138,9 +138,13 @@ export type TempestFilterLayout =
 
 export type TempestWallFanLayout = {
   readonly wall: TempestWall;
+  // The requested and maximum counts are per row; actualCount is every fan on the
+  // wall (columns times rows).
   readonly requested: TempestFanCountRequest;
   readonly maximumCount: number;
   readonly actualCount: number;
+  // One entry per column. Each column repeats at every height in the layout's
+  // rowVerticalCenters.
   readonly positionsAlongWall: readonly Millimeters[];
 };
 
@@ -168,7 +172,11 @@ export type TempestFanLayout =
       readonly bodyDepth: Millimeters;
       readonly screwPitch: Millimeters;
       readonly cornerSafeMinimum: Millimeters;
-      readonly localVerticalCenter: Millimeters;
+      // Height of each wall fan row's center above the outside flange, lowest first.
+      // Always at least one entry; more only on a two-filter chamber wide enough.
+      readonly rowVerticalCenters: readonly Millimeters[];
+      // The most rows the chamber fits (what the "Fan rows" control offers).
+      readonly maximumRows: number;
       readonly walls: TempestWallMap<TempestWallFanLayout>;
       // The "Back" fan grid on the solid bottom plate; single-filter layout only.
       // fanCount === 0 for the dual sandwich (no solid plate) and whenever the

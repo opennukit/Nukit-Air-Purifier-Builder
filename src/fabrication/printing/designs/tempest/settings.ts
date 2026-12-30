@@ -92,6 +92,9 @@ function buildTempestSettings(configuration: PurifierSettings): TempestSettings 
         : undefined,
     fan: {
       ...defaultTempestSettings.fan,
+      // Extra rows of wall fans, for a two-filter chamber opened wide enough. The
+      // model caps the request at what fits.
+      wallFanRows: design.arrangement === "dual-horizontal-sandwich" ? configuration.cutting.fanRows : 1,
       diameter: configuration.fan.spec.diameter,
       screwHoleDiameter: configuration.cutting.screwHoleDiameter,
       opening: design.hexGrill

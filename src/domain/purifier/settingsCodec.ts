@@ -109,6 +109,7 @@ export function encodeSettings(
   params.set("backPlateFans", String(settings.backPlateFans));
   params.set("boxDepth", formatNumber(settings.boxDepth));
   params.set("fanChamberDepth", formatNumber(settings.fanChamberDepth));
+  params.set("fanRows", String(settings.fanRows));
   params.set("alignmentPinDiameter", formatNumber(settings.alignmentPinDiameter));
   params.set("bottomFilter", String(settings.bottomFilter));
   params.set("feetLength", formatNumber(settings.feetLength));
@@ -463,6 +464,7 @@ const purifierSettingsFieldKeys: Record<
   backPlateFans: "backPlateFans",
   boxDepth: "boxDepth",
   fanChamberDepth: "fanChamberDepth",
+  fanRows: "fanRows",
   alignmentPinDiameter: "alignmentPinDiameter",
   bottomFilter: "bottomFilter",
   feetLength: "feetLength",

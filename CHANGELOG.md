@@ -4,6 +4,18 @@ All changes on this branch since `main`, grouped by area. The complete
 commit-by-commit list is in the Appendix at the bottom. Every change is
 committed; the build (`bun run build`) and full test suite (`bun test`) pass.
 
+## 3D print: more than one row of wall fans in a wide chamber
+- A two-filter 3D-print box whose "Chamber width" fits them can now stack extra rows
+  of fans on each fanned wall. A "Fan rows" menu appears in Advanced beside the chamber
+  width once a second row fits (292 mm for 140 mm fans, 252 mm for 120 mm fans), and
+  offers only what fits.
+- One row stays the default, so existing designs and links are unchanged.
+- With more than one row, the per-wall fan counts in Advanced are per row.
+- The estimate, parts list, 3D view, print splitting, and alignment pins all follow the
+  extra rows, and the warning for a cord hole that hits a fan covers every row.
+- Share links carry the setting (token version 4). Links made before this keep working.
+- Laser and hand cut boxes still use one row.
+
 ## Filters: the 592 x 592 x 48 mm European panel, with a media grade
 - Added the common European air handling unit panel size (592 x 592 x 48 mm, filter
   front dimensions per EN 15805) to the "Filter size" selector. It was previously

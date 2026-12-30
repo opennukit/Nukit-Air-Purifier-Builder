@@ -128,6 +128,9 @@ export type CuttingSettings = {
   // filter flanges (where the fans sit), in mm. -1 = Auto (fan-diameter driven).
   // Lets builders open the chamber for oversized fan gaskets.
   fanChamberDepth: Millimeters;
+  // 3D-print two-filter sandwich only: rows of wall fans to stack across the fan
+  // chamber. Capped at what the chamber width fits when the model is built.
+  fanRows: number;
   // Laser/hand-cut box: extra gap left around the filter so it slides into the box
   // without forcing (interior = filter + 2 x this), in mm. Mirrors the 3D-print
   // filter fit clearance.
@@ -317,6 +320,9 @@ export type RawPurifierSettings = {
   // Two-filter sandwich only: manual override for the gap between the two inside
   // filter flanges (where the fans sit), in mm. -1 = Auto (fan-diameter driven).
   fanChamberDepth: Millimeters;
+  // 3D-print two-filter sandwich only: rows of wall fans across the chamber (1 or
+  // more). A request the chamber is too narrow for falls back to what fits.
+  fanRows: number;
   // Tempest-only: diameter of the printed alignment-pin holes along each seam, in
   // mm. 0 disables the pins entirely; values above 0 (up to 2.5) size the holes.
   alignmentPinDiameter: Millimeters;
@@ -385,6 +391,8 @@ export type PurifierCuttingDraft = {
   readonly joints: JointSettings;
   // Two-filter sandwich fan-chamber gap override (-1 = Auto). See CuttingSettings.
   readonly fanChamberDepth: Millimeters;
+  // Rows of wall fans in that chamber. See CuttingSettings.
+  readonly fanRows: number;
   // Laser/hand-cut filter fit clearance. See CuttingSettings.
   readonly filterFitClearance: Millimeters;
 };
@@ -672,6 +680,7 @@ export const defaultSettings: RawPurifierSettings = {
   backPlateFans: 0,
   boxDepth: 70,
   fanChamberDepth: -1, // -1 = Auto (fan-diameter driven; override for oversized gaskets)
+  fanRows: 1,
   alignmentPinDiameter: 2,
   bottomFilter: false,
   feetLength: -1, // -1 = Auto (flow-based when a bottom fan/filter is present, else no feet)

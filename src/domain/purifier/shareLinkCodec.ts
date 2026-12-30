@@ -30,7 +30,7 @@ import { defaultSettings } from "@/domain/purifier/settingsModel";
 // Bump when appending trailing fields (see `since`). The decoder accepts every
 // version from 1..SHARE_TOKEN_VERSION: older tokens simply lack the newer trailing
 // fields and fall back to their defaults, so existing links keep working.
-const SHARE_TOKEN_VERSION = 3;
+const SHARE_TOKEN_VERSION = 4;
 
 // ##############################
 // Field schema
@@ -190,6 +190,9 @@ const SCHEMA: readonly Field[] = [
   // footprint (empty = that size's default grade). Appended last for the same reason
   // as the field above, so v1 and v2 tokens stay decodable.
   { key: "filterGrade", type: str(), since: 3 },
+  // v4: rows of wall fans in a two-filter 3D-print chamber. Older tokens predate it and
+  // decode as one row, which is what they were built with.
+  { key: "fanRows", type: num(), since: 4 },
 ];
 
 // Fallback string values for optional fields that may be absent from the source
@@ -204,6 +207,8 @@ const FALLBACKS: Record<string, string> = {
   fanChamberDepth: String(defaultSettings.fanChamberDepth),
   // v1 and v2 tokens predate this field; decode them as the default grade.
   filterGrade: defaultSettings.filterGrade,
+  // v1 to v3 tokens predate this field; decode them as the single row they had.
+  fanRows: String(defaultSettings.fanRows),
 };
 
 // Exposed for the schema-coverage test.

@@ -105,6 +105,7 @@ export type PurifierSettingsFieldFallbacks = {
   readonly backPlateFans: number;
   readonly boxDepth: number;
   readonly fanChamberDepth: number;
+  readonly fanRows: number;
   readonly alignmentPinDiameter: number;
   // Tempest 4-filter tower only: add a fifth (bottom) filter when the filter is
   // square, and the length of the corner feet that lift the box, in mm.
@@ -186,6 +187,7 @@ export const createPurifierSettingsFieldsSchema = (
     backPlateFans: zBackFanCountField(fallbacks.backPlateFans),
     boxDepth: zNumberField(fallbacks.boxDepth),
     fanChamberDepth: zNumberField(fallbacks.fanChamberDepth),
+    fanRows: zNumberField(fallbacks.fanRows),
     alignmentPinDiameter: zNumberField(fallbacks.alignmentPinDiameter),
     bottomFilter: zBooleanField(fallbacks.bottomFilter),
     feetLength: zNumberField(fallbacks.feetLength),

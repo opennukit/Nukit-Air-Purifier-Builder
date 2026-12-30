@@ -57,7 +57,7 @@ describe("Tempest OpenSCAD model port", () => {
     expect(model.fanLayout.bodyDepth).toBe(27);
     expect(model.fanLayout.screwPitch).toBe(125);
     expect(model.fanLayout.cornerSafeMinimum).toBe(102);
-    expect(model.fanLayout.localVerticalCenter).toBe(121.6);
+    expect(model.fanLayout.rowVerticalCenters).toEqual([121.6]);
     expect(model.fanLayout.walls.front.actualCount).toBe(0);
     expect(model.fanLayout.walls.back.actualCount).toBe(0);
     expect(model.fanLayout.walls.left.actualCount).toBe(3);

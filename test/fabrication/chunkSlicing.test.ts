@@ -16,7 +16,7 @@ function poseGrillCentres(model: TempestModel, pose: TempestPrintablePose): Arra
   if (fan.topology !== "sandwich") {
     return [];
   }
-  const z = model.frame.outsideFlangeThickness + fan.localVerticalCenter;
+  const z = model.frame.outsideFlangeThickness + fan.rowVerticalCenters[0];
   const w = model.frame.wallThickness / 2;
   const source: Array<readonly [number, number, number]> = [
     ...fan.walls.front.positionsAlongWall.map((p): readonly [number, number, number] => [p, w, z]),

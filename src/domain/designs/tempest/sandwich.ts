@@ -58,19 +58,45 @@ function horizontalFilterCount(arrangement: SandwichArrangement): 1 | 2 {
   return arrangement.type === "single-horizontal-top-filter" ? 1 : 2;
 }
 
+// The chamber between the inside filter flange and the inside back wall. The
+// one-side "panel" (Back fans on) takes it straight from oneSidePanelDepth so a
+// shallow panel is possible; otherwise it's sized to clear a fan body, as the
+// original wall-mount and the 2-filter sandwich both are.
+function sandwichChamberDepth(settings: TempestSettings, filterCount: 1 | 2): Millimeters {
+  if (filterCount === 1 && settings.oneSidePanelDepth !== undefined) {
+    return settings.oneSidePanelDepth;
+  }
+  if (filterCount === 2 && settings.twoFilterChamberDepth !== undefined) {
+    return settings.twoFilterChamberDepth;
+  }
+  return settings.fan.diameter + HORIZONTAL_FAN_VERTICAL_PADDING_MM;
+}
+
+// The most rows of wall fans the chamber fits, at the same gap the columns keep and
+// the same headroom a single row gets. One filter always has one row: its chamber
+// follows the fan. Never below one, so a chamber set narrower than the fan keeps the
+// single row it has always had.
+function maxWallFanRows(settings: TempestSettings, filterCount: 1 | 2): number {
+  if (filterCount !== 2) {
+    return 1;
+  }
+  const pitch = fanSpacing(settings.fan.diameter);
+  const stack = sandwichChamberDepth(settings, filterCount) - HORIZONTAL_FAN_VERTICAL_PADDING_MM - settings.fan.diameter;
+  return Math.max(1, Math.floor(1 + stack / pitch));
+}
+
+// Row centers spread evenly about the chamber midline: each row takes an equal share
+// of the chamber, but never closer together than the minimum fan pitch. Only used for
+// two or more rows; a single row keeps horizontalFanVerticalCenter.
+function wallFanRowCenters(rows: number, chamberDepth: Millimeters, midline: Millimeters, fanDiameter: Millimeters): readonly Millimeters[] {
+  const pitch = Math.max(fanSpacing(fanDiameter), chamberDepth / rows);
+  return Array.from({ length: rows }, (_, row) => midline + (row - (rows - 1) / 2) * pitch);
+}
+
 export function createSandwichBox(settings: TempestSettings, frame: TempestFrameModel): TempestBoxEnvelope {
   const arrangement = expectSandwichArrangement(settings.arrangement);
   const filterCount = horizontalFilterCount(arrangement);
-  // The chamber between the inside filter flange and the inside back wall. The
-  // one-side "panel" (Back fans on) takes it straight from oneSidePanelDepth so a
-  // shallow panel is possible; otherwise it's sized to clear a fan body, as the
-  // original wall-mount and the 2-filter sandwich both are.
-  const chamberDepth =
-    filterCount === 1 && settings.oneSidePanelDepth !== undefined
-      ? settings.oneSidePanelDepth
-      : filterCount === 2 && settings.twoFilterChamberDepth !== undefined
-        ? settings.twoFilterChamberDepth
-        : settings.fan.diameter + HORIZONTAL_FAN_VERTICAL_PADDING_MM;
+  const chamberDepth = sandwichChamberDepth(settings, filterCount);
   const height =
     chamberDepth +
     2 * frame.outsideFlangeThickness +
@@ -165,7 +191,7 @@ export function createSandwichFanLayout(
   const bodyDepth = tempestFanBodyDepth(settings.fan.diameter);
   const screwPitch = tempestFanScrewPitch(settings.fan.diameter);
   const cornerSafeMinimum = settings.frame.wallThickness + bodyDepth + settings.fan.diameter / 2;
-  const localVerticalCenter = horizontalFanVerticalCenter(
+  const singleRowCenter = horizontalFanVerticalCenter(
     filterCount,
     box.wallHeight,
     settings.fan.diameter,
@@ -173,6 +199,12 @@ export function createSandwichFanLayout(
     settings.frame.wallThickness,
     settings.cordPassThrough.type === "wall" ? settings.cordPassThrough.diameter : 0,
   );
+  const maximumRows = maxWallFanRows(settings, filterCount);
+  const rows = Math.min(maximumRows, Math.max(1, finiteNonNegativeInteger(settings.fan.wallFanRows ?? 1, 1)));
+  const rowVerticalCenters =
+    rows === 1
+      ? [singleRowCenter]
+      : wallFanRowCenters(rows, sandwichChamberDepth(settings, filterCount), box.wallHeight / 2, settings.fan.diameter);
   // A shallow one-side panel can't fit a fan body in its short side walls, so the
   // wall fans are forced off there (the Back grid lies flat on the plate and is
   // unaffected). The taller wall-mount and 2-filter sandwich are never affected.
@@ -182,34 +214,35 @@ export function createSandwichFanLayout(
   // Keep a wall fan row clear of a cord that shares its wall: a front/back cord at
   // side center lands exactly where the middle fan sits. The cord never moves; the
   // row repacks (see horizontalWallFanPositions). Only engages when the cord
-  // overlaps the fan row both vertically and along the wall, so ordinary corner
+  // overlaps a fan row both vertically and along the wall, so ordinary corner
   // cords and cords on fan-free walls leave the even spread untouched.
   const cord = createSandwichCordPlacement(settings, box);
-  const fanRowHeight = settings.frame.outsideFlangeThickness + localVerticalCenter;
+  const fanRowHeights = rowVerticalCenters.map((center) => settings.frame.outsideFlangeThickness + center);
   const wallCordKeepOut = (wall: TempestWall): { readonly pos: Millimeters; readonly reach: Millimeters } | null => {
     if (cord.type !== "wall-cylinder" || cord.wall !== wall) {
       return null;
     }
     const reach = sandwichCordFanReach(cord.diameter, settings.fan.diameter);
-    if (Math.abs(cord.verticalCenter - fanRowHeight) >= reach) {
+    if (fanRowHeights.every((height) => Math.abs(cord.verticalCenter - height) >= reach)) {
       return null;
     }
     return { pos: sandwichCordWallLocalPos(wall, cord.positionAlongWall, box.width, box.depth), reach };
   };
   const walls: Record<TempestWall, TempestWallFanLayout> = {
-    front: createWallFanLayout("front", box.width, wallRequest(settings.fan.wallRequests.front), cornerSafeMinimum, settings.fan.diameter, wallCordKeepOut("front")),
-    back: createWallFanLayout("back", box.width, wallRequest(settings.fan.wallRequests.back), cornerSafeMinimum, settings.fan.diameter, wallCordKeepOut("back")),
-    left: createWallFanLayout("left", box.depth, wallRequest(settings.fan.wallRequests.left), cornerSafeMinimum, settings.fan.diameter, wallCordKeepOut("left")),
-    right: createWallFanLayout("right", box.depth, wallRequest(settings.fan.wallRequests.right), cornerSafeMinimum, settings.fan.diameter, wallCordKeepOut("right")),
+    front: createWallFanLayout("front", box.width, wallRequest(settings.fan.wallRequests.front), cornerSafeMinimum, settings.fan.diameter, rows, wallCordKeepOut("front")),
+    back: createWallFanLayout("back", box.width, wallRequest(settings.fan.wallRequests.back), cornerSafeMinimum, settings.fan.diameter, rows, wallCordKeepOut("back")),
+    left: createWallFanLayout("left", box.depth, wallRequest(settings.fan.wallRequests.left), cornerSafeMinimum, settings.fan.diameter, rows, wallCordKeepOut("left")),
+    right: createWallFanLayout("right", box.depth, wallRequest(settings.fan.wallRequests.right), cornerSafeMinimum, settings.fan.diameter, rows, wallCordKeepOut("right")),
   };
   return {
     topology: "sandwich",
     bodyDepth,
     screwPitch,
     cornerSafeMinimum,
-    localVerticalCenter,
+    rowVerticalCenters,
+    maximumRows,
     walls,
-    bottomPlate: createBottomPlateFanLayout(settings, box, filterCount, walls, localVerticalCenter),
+    bottomPlate: createBottomPlateFanLayout(settings, box, filterCount, walls, rowVerticalCenters),
   };
 }
 
@@ -240,7 +273,7 @@ function createBottomPlateFanLayout(
   box: TempestBoxEnvelope,
   filterCount: 1 | 2,
   walls: Record<TempestWall, TempestWallFanLayout>,
-  localVerticalCenter: number,
+  rowVerticalCenters: readonly Millimeters[],
 ): TempestPlateFanLayout {
   const requested = settings.fan.bottomPlateFans;
   if (filterCount !== 1 || requested === undefined) {
@@ -252,7 +285,7 @@ function createBottomPlateFanLayout(
   const flange = settings.frame.outsideFlangeThickness;
   const backZ0 = flange;
   const backZ1 = flange + tempestFanBodyDepth(diameter);
-  const wallBoxes = wallFanFootprints(walls, box, settings, localVerticalCenter);
+  const wallBoxes = wallFanFootprints(walls, box, settings, rowVerticalCenters);
   const clearsWalls = ({ x, y }: TempestPlateFanPosition): boolean =>
     !wallBoxes.some((wallBox) =>
       aabbOverlap({ x0: x - radius, x1: x + radius, y0: y - radius, y1: y + radius, z0: backZ0, z1: backZ1 }, wallBox, BACK_FAN_WALL_CLEARANCE_MM),
@@ -393,12 +426,21 @@ function wallFanFootprints(
   walls: Record<TempestWall, TempestWallFanLayout>,
   box: TempestBoxEnvelope,
   settings: TempestSettings,
-  localVerticalCenter: number,
+  rowVerticalCenters: readonly Millimeters[],
+): Aabb[] {
+  return rowVerticalCenters.flatMap((center) => wallFanRowFootprints(walls, box, settings, center));
+}
+
+function wallFanRowFootprints(
+  walls: Record<TempestWall, TempestWallFanLayout>,
+  box: TempestBoxEnvelope,
+  settings: TempestSettings,
+  rowVerticalCenter: Millimeters,
 ): Aabb[] {
   const radius = settings.fan.diameter / 2;
   const bodyReach = settings.frame.wallThickness + tempestFanBodyDepth(settings.fan.diameter);
-  const z0 = settings.frame.outsideFlangeThickness + localVerticalCenter - radius;
-  const z1 = settings.frame.outsideFlangeThickness + localVerticalCenter + radius;
+  const z0 = settings.frame.outsideFlangeThickness + rowVerticalCenter - radius;
+  const z1 = settings.frame.outsideFlangeThickness + rowVerticalCenter + radius;
   const boxes: Aabb[] = [];
   for (const p of walls.front.positionsAlongWall) {
     boxes.push({ x0: p - radius, x1: p + radius, y0: 0, y1: bodyReach, z0, z1 });
@@ -467,16 +509,17 @@ function createWallFanLayout(
   requested: TempestFanCountRequest,
   cornerSafeMinimum: Millimeters,
   fanDiameter: Millimeters,
+  rows: number,
   cordKeepOut: { readonly pos: Millimeters; readonly reach: Millimeters } | null = null,
 ): TempestWallFanLayout {
   const maximumCount = maxHorizontalWallFans(wallLength, cornerSafeMinimum, fanDiameter);
-  const actualCount = actualWallFanCount(requested, maximumCount);
+  const columns = actualWallFanCount(requested, maximumCount);
   return {
     wall,
     requested,
     maximumCount,
-    actualCount,
-    positionsAlongWall: horizontalWallFanPositions(actualCount, wallLength, cornerSafeMinimum, fanDiameter, cordKeepOut),
+    actualCount: columns * rows,
+    positionsAlongWall: horizontalWallFanPositions(columns, wallLength, cornerSafeMinimum, fanDiameter, cordKeepOut),
   };
 }
 

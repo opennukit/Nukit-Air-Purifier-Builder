@@ -940,8 +940,10 @@ function fanBodyZones<Solid, Region>(
 ): Solid[] {
   const { transforms } = ctx.modeling;
   const oneWall = (positions: readonly number[]) =>
-    positions.map((position) =>
-      cylinderAlongFromStart(ctx, "y", [position, -1, fanLayout.localVerticalCenter], model.frame.wallThickness + 2, model.settings.fan.diameter / 2),
+    fanLayout.rowVerticalCenters.flatMap((center) =>
+      positions.map((position) =>
+        cylinderAlongFromStart(ctx, "y", [position, -1, center], model.frame.wallThickness + 2, model.settings.fan.diameter / 2),
+      ),
     );
 
   return [
@@ -973,15 +975,17 @@ function sandwichFanBores(
   fanLayout: Extract<TempestFanLayout, { readonly topology: "sandwich" }>,
 ): SandwichFanBore[] {
   const radius = model.settings.fan.diameter / 2;
-  const z = model.frame.outsideFlangeThickness + fanLayout.localVerticalCenter;
   const wallMid = model.frame.wallThickness / 2;
   const { width, depth } = model.box;
-  return [
-    ...fanLayout.walls.front.positionsAlongWall.map((position): SandwichFanBore => ({ normalAxis: "y", center: [position, wallMid, z], radius })),
-    ...fanLayout.walls.back.positionsAlongWall.map((position): SandwichFanBore => ({ normalAxis: "y", center: [width - position, depth - wallMid, z], radius })),
-    ...fanLayout.walls.left.positionsAlongWall.map((position): SandwichFanBore => ({ normalAxis: "x", center: [wallMid, depth - position, z], radius })),
-    ...fanLayout.walls.right.positionsAlongWall.map((position): SandwichFanBore => ({ normalAxis: "x", center: [width - wallMid, position, z], radius })),
-  ];
+  return fanLayout.rowVerticalCenters.flatMap((rowCenter) => {
+    const z = model.frame.outsideFlangeThickness + rowCenter;
+    return [
+      ...fanLayout.walls.front.positionsAlongWall.map((position): SandwichFanBore => ({ normalAxis: "y", center: [position, wallMid, z], radius })),
+      ...fanLayout.walls.back.positionsAlongWall.map((position): SandwichFanBore => ({ normalAxis: "y", center: [width - position, depth - wallMid, z], radius })),
+      ...fanLayout.walls.left.positionsAlongWall.map((position): SandwichFanBore => ({ normalAxis: "x", center: [wallMid, depth - position, z], radius })),
+      ...fanLayout.walls.right.positionsAlongWall.map((position): SandwichFanBore => ({ normalAxis: "x", center: [width - wallMid, position, z], radius })),
+    ];
+  });
 }
 
 function boreSwallowsPin(

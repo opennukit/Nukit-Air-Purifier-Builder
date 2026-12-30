@@ -91,16 +91,18 @@ export function wall<Solid, Region>(
   length: number,
   fanLayout: TempestWallFanLayout,
   filterLayout: Extract<TempestFilterLayout, { readonly topology: "sandwich" }>,
-  localFanCenter: number,
+  localFanRowCenters: readonly number[],
 ): Solid {
   const body = outerChamferedWallPrism(ctx, length, model.frame.wallThickness, model.box.wallHeight, model.frame.chamferSize);
-  const fanHoles = fanLayout.positionsAlongWall.map((position) =>
-    fanPatternCut(
-      ctx,
-      model,
-      "y",
-      [position, model.frame.wallThickness / 2, localFanCenter],
-      model.frame.wallThickness + 2 * SHELL_OVERLAP_MM,
+  const fanHoles = localFanRowCenters.flatMap((rowCenter) =>
+    fanLayout.positionsAlongWall.map((position) =>
+      fanPatternCut(
+        ctx,
+        model,
+        "y",
+        [position, model.frame.wallThickness / 2, rowCenter],
+        model.frame.wallThickness + 2 * SHELL_OVERLAP_MM,
+      ),
     ),
   );
   const slotHoles =

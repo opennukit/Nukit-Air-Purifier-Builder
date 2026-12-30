@@ -409,6 +409,14 @@
           fansBottom: tempestFanModel.fanLayout.walls.front.maximumCount,
         }
       : { fansLeft: 0, fansRight: 0, fansTop: 0, fansBottom: 0 };
+  // Rows of wall fans: the most the two-filter chamber fits, and how many the model
+  // is using (a request saved from a wider chamber is capped, so show what is built).
+  $: fanRowsMax =
+    tempestFanModel !== null && tempestFanModel.topology === "sandwich" ? tempestFanModel.fanLayout.maximumRows : 1;
+  $: fanRowsUsed =
+    tempestFanModel !== null && tempestFanModel.topology === "sandwich"
+      ? tempestFanModel.fanLayout.rowVerticalCenters.length
+      : 1;
   $: backFanMax =
     tempestFanModel !== null && tempestFanModel.topology === "sandwich"
       ? tempestFanModel.fanLayout.bottomPlate.maximumCount
@@ -950,6 +958,10 @@
   function updateFanChamberDepth(event: Event): void {
     const value = readNumberInput(event, -1);
     commitSettings({ ...settings, fanChamberDepth: value > 0 ? value : -1 });
+  }
+
+  function updateFanRows(event: Event): void {
+    commitSettings({ ...settings, fanRows: Number((event.target as HTMLSelectElement).value) });
   }
 
   function updatePreviewMaterialColor(color: PreviewMaterialColorId): void {
@@ -2600,7 +2612,7 @@
                     {#if showTempestWallFanControls}
                       {#each fanPlacementControls as control}
                         <label class="field compact-field">
-                          <span>{control.label} fans {@render infoTip(`info-${control.name}`, advancedControlInfo[control.name])}</span>
+                          <span>{control.label} fans{fanRowsUsed > 1 ? " per row" : ""} {@render infoTip(`info-${control.name}`, advancedControlInfo[control.name])}</span>
                           <select name={control.name} onchange={(event) => updateFanCountSetting(control.name, event)}>
                             <option value={automaticFanCount} selected={settings[control.name] === automaticFanCount}>Auto</option>
                             {#each countOptionsUpTo(fanMaxByControl[control.name]) as count}
@@ -2710,7 +2722,7 @@
                     <div class="advanced-group" data-fan-chamber-group>
                       <p class="eyebrow advanced-group-label">Fan chamber</p>
                       <label class="field">
-                        <span>Chamber width {@render infoTip("info-fanChamberDepth", "The gap between the two inside filter flanges, where the fans sit. Auto sizes it to the fan diameter. Increase it if your vibration-damping fan gaskets are a little larger than the fans. Leave blank for Auto; enter a value to set the exact width.")}</span>
+                        <span>Chamber width {@render infoTip("info-fanChamberDepth", "The gap between the two inside filter flanges, where the fans sit. Auto sizes it to the fan diameter. Increase it if your vibration-damping fan gaskets are a little larger than the fans. Leave blank for Auto; enter a value to set the exact width. Once it is wide enough for a second row of fans, a Fan rows menu appears here.")}</span>
                         <span class="input-shell">
                           <input
                             type="number"
@@ -2725,6 +2737,16 @@
                           <small>mm</small>
                         </span>
                       </label>
+                      {#if fanRowsMax > 1}
+                        <label class="field">
+                          <span>Fan rows {@render infoTip("info-fanRows", "Stack more than one row of fans on each fanned wall. Only as many rows as the chamber width fits are offered. The same filters pass all the air, so doubling the fans adds clean air but does not double it, and it adds noise and power draw.")}</span>
+                          <select name="fanRows" onchange={updateFanRows}>
+                            {#each countOptionsUpTo(fanRowsMax).slice(1) as count}
+                              <option value={count} selected={fanRowsUsed === count}>{count}</option>
+                            {/each}
+                          </select>
+                        </label>
+                      {/if}
                     </div>
                   {/if}
                   <div class="advanced-group" data-fan-model-group>
