@@ -6,8 +6,8 @@ Each block is one tooltip:
   <the tooltip text, edit freely>
 
 Leave the [id] and 'more:' labels in place. Lines starting with # are
-comments. Do not use em-dashes. A few cord tooltips share wording; if you
-give them different text I will split them apart in the code.
+comments. Do not use em-dashes. A few cord tooltips share wording; giving
+them different text means splitting them apart in the code as well.
 
 =========================================================
 # MAIN TOOLTIPS
@@ -36,6 +36,10 @@ Choose which walls get fans. 'Auto' fills a wall with as many fans as fit; open 
 [info-fanSize]
 more: true
 The nominal diameter of the PC fans you'll mount. This sets the fan openings and sizes the housing around them. For a traditional single-fan filter cube design, select Filter layout-> Four sides-> Advanced-> Box/Exhaust
+
+[info-filterGrade]
+more: false
+This size is sold in several media grades at the same outer dimensions, so the grade can't be worked out from your measurements. It changes the performance estimate only, never the cut geometry. A higher grade captures more fine particles for a little more pressure drop, and the extra capture outweighs the lost airflow, so it estimates better.
 
 [info-filterLayout]
 more: true

@@ -53,9 +53,9 @@ const FILTER: FilterResistanceCurve = FILTER_CURVES["merv-13"];
 const PSE = { fine: 0.62, mid: 0.87, coarse: 0.95 };
 const MERV13_EFF = (PSE.fine + PSE.mid + PSE.coarse) / 3;
 const MERV13_BREAKDOWN: readonly { readonly label: string; readonly value: number }[] = [
-  { label: "0.3–1 µm", value: PSE.fine },
-  { label: "1–3 µm", value: PSE.mid },
-  { label: "3–10 µm", value: PSE.coarse },
+  { label: "0.3 to 1 µm", value: PSE.fine },
+  { label: "1 to 3 µm", value: PSE.mid },
+  { label: "3 to 10 µm", value: PSE.coarse },
 ];
 
 const FPM_TO_MS = 0.00508; // 1 ft/min = 0.3048 m / 60 s
@@ -228,6 +228,10 @@ export type FilterCadrCalibration = {
   // The media resistance curve (e.g. a FILTER_CURVES entry) when the filter is not the
   // MERV-13 baseline. Omitted means the MERV-13 curve, optionally scaled by res.
   readonly curve?: FilterResistanceCurve;
+  // The per-particle-size figures behind eff, shown in place of the single calibrated
+  // row. Supply this when eff is a mean of several published bands (as the MERV-13
+  // baseline's is), so the badge can show where the headline figure came from.
+  readonly breakdown?: readonly { readonly label: string; readonly value: number }[];
 };
 
 // Effective MERV-13 furnace media area (ft²) from outer dimensions (mm). Deeper
@@ -252,6 +256,9 @@ function efficiencyBreakdownFor(
 ): readonly { readonly label: string; readonly value: number }[] {
   if (calibration?.eff === undefined && calibration?.cls === undefined) {
     return MERV13_BREAKDOWN;
+  }
+  if (calibration.breakdown !== undefined) {
+    return calibration.breakdown;
   }
   return [{ label: calibration.cls ?? "Single-pass", value: calibration.eff ?? MERV13_EFF }];
 }

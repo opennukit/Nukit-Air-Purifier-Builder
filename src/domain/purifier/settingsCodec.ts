@@ -66,6 +66,7 @@ export function encodeSettings(
   params.set("filterWidth", formatNumber(settings.filterWidth));
   params.set("filterDepth", formatNumber(settings.filterDepth));
   params.set("filterThickness", formatNumber(settings.filterThickness));
+  params.set("filterGrade", settings.filterGrade);
   params.set("rim", formatNumber(settings.rim));
   params.set("fanColor", settings.fanColor);
   params.set("fanDiameter", String(settings.fanDiameter));
@@ -206,6 +207,7 @@ export function decodeSettings(search: string): RawPurifierSettings {
     topExhaust: readTopExhaust(params),
     cutStyle: readCutStyle(params),
     fanModel: params.get("fanModel") ?? defaultSettings.fanModel,
+    filterGrade: params.get("filterGrade") ?? defaultSettings.filterGrade,
     roomUnit: params.get("roomUnit") === "m" ? "m" : defaultSettings.roomUnit,
     currencySymbol: params.get("currencySymbol") ?? defaultSettings.currencySymbol,
     previewMaterialColor: readPreviewMaterialColor(params),

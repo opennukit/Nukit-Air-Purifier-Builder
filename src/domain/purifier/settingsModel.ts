@@ -238,6 +238,11 @@ export type RawPurifierSettings = {
   filterWidth: Millimeters;
   filterDepth: Millimeters;
   filterThickness: Millimeters;
+  // The media grade chosen within the matched stock filter size, for sizes sold in
+  // more than one grade at the same outer dimensions (see filterPresets). Empty means
+  // that size's default grade, which is also what every single-grade size uses.
+  // Display-only: it feeds the CADR estimate, never the geometry.
+  filterGrade: string;
   rim: Millimeters;
   fanColor: FanColor;
   fanDiameter: FanDiameter;
@@ -494,6 +499,11 @@ export type PurifierCostDraft = {
 
 export type PurifierDraft = {
   readonly design: PurifierDesignDraft;
+  // The filter's media grade (display-only; see RawPurifierSettings.filterGrade). It
+  // sits at the top level rather than beside the filter dimensions because every
+  // design draft carries its own plain FilterDimensions, which is a geometry type and
+  // stays one.
+  readonly filterGrade: string;
   readonly fan: PurifierFanDraft;
   readonly cutting: PurifierCuttingDraft;
   readonly preview: PreviewSettings;
@@ -621,6 +631,7 @@ export const defaultSettings: RawPurifierSettings = {
   filterWidth: 365,
   filterDepth: 285,
   filterThickness: 35,
+  filterGrade: "",
   rim: 30,
   fanColor: defaultFanColor,
   fanDiameter: 140,

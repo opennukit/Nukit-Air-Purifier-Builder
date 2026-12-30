@@ -38,6 +38,7 @@ import {
 } from "@/domain/purifier/settingsModel";
 import type { Millimeters } from "@/domain/units";
 import type { FilterDimensions } from "@/domain/purifier/filter";
+import { canonicalFilterMediaGradeId } from "@/domain/purifier/filterPresets";
 import type { ReferenceScale } from "@/fabrication/laser/cutSettings";
 
 // #######################################
@@ -193,6 +194,12 @@ export function normalizeRawSettings(
     // Preserved like tempestArrangement: the value survives even while a
     // non-tempest design is active, so switching back keeps the user's fit.
     filterFitClearance: normalizeFilterFitClearance(input.filterFitClearance),
+    // Display-only, so the resolved configuration `normalized` came through does not
+    // carry it; take it from the input, keeping an id some filter defines and dropping
+    // anything else. An id belonging to a different filter size is kept and harmless,
+    // since resolving it falls back to the matched size's own default grade; it is
+    // arbitrary text from a hand-edited URL that must not survive into shared links.
+    filterGrade: canonicalFilterMediaGradeId(input.filterGrade),
     cordHoleDiameter: normalizeCordHoleDiameter(input.cordHoleDiameter),
     cordHoleWall,
     cordHoleSide: input.cordHoleSide,
@@ -264,6 +271,9 @@ export function createPurifierDraft(
   const configuration = normalizeSettings(raw);
   return {
     design: createPurifierDesignDraft(configuration),
+    // Like the fan model below, the grade is display-only and rides on the raw
+    // settings rather than the resolved configuration.
+    filterGrade: raw.filterGrade,
     fan: {
       diameter: configuration.fan.spec.diameter,
       color: configuration.fan.color,
@@ -306,6 +316,7 @@ export function serializePurifierDraft(
   const base: RawPurifierSettings = {
     ...defaultSettings,
     printDesign: printDesignIdForPurifierDraft(draft),
+    filterGrade: draft.filterGrade,
     fanColor: draft.fan.color,
     fanDiameter: draft.fan.diameter,
     fanModel: draft.fan.model,
@@ -476,6 +487,9 @@ function toRawSettings(input: PurifierInput): RawPurifierSettings {
     splitFrames: input.frameConstruction.type === "split-rails",
     cutStyle: defaultSettings.cutStyle,
     fanModel: defaultSettings.fanModel,
+    // Display-only fields the structured configuration does not carry, so they come
+    // back as defaults here (filterGrade's default is the matched size's own grade).
+    filterGrade: defaultSettings.filterGrade,
     customFanAirflow: defaultSettings.customFanAirflow,
     customFanPressure: defaultSettings.customFanPressure,
     customFanNoise: defaultSettings.customFanNoise,

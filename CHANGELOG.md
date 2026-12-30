@@ -2,8 +2,30 @@
 
 All changes on this branch since `main`, grouped by area. The complete
 commit-by-commit list is in the Appendix at the bottom. Every change is
-committed; the build (`bun run build`) and full test suite (`bun test`, 243
-tests) pass.
+committed; the build (`bun run build`) and full test suite (`bun test`) pass.
+
+## Filters: the 592 x 592 x 48 mm European panel, with a media grade
+- Added the common European air handling unit panel size (592 x 592 x 48 mm, filter
+  front dimensions per EN 15805) to the "Filter size" selector. It was previously
+  only reachable as a Custom size, which earned no performance estimate.
+- The size is sold in several media grades at one footprint, so the grade cannot be
+  worked out from the measurements. A "Filter grade" selector appears beside the size
+  for any filter that has grades, offering ePM1 55% (EN779 F7) and ePM1 80% (F9). It
+  feeds the performance estimate only and never changes the cut geometry.
+- Each grade is calibrated from its published rated airflow and initial pressure drop
+  (2900 m3/h at 110 Pa for F7, 2500 m3/h at 120 Pa for F9), measured against the plain
+  592 x 592 face, which puts the rated point at the 2.30 m/s standard test velocity.
+- The finer grade's extra capture outweighs the airflow its extra resistance costs at
+  every operating point, so ePM1 80% estimates higher than ePM1 55% despite flowing
+  slightly less. The intermediate F8 grade is dominated by F9 on both counts and is
+  not offered.
+- Each grade's efficiency is the mean of its three published ISO 16890 figures, the
+  same way the MERV-13 baseline averages its three particle-size bands, so the
+  estimate is comparable with the other filters in the list. The three figures are
+  shown individually in the efficiency breakdown.
+- The parts list now names the chosen grade alongside the filter size.
+- Share links carry the grade (token version 3). Links made before this keep working
+  and resolve to the size's default grade.
 
 ## Laser: wall fans now clear each other at the corners
 - A fan projects its body into the box behind its opening, so where two fanned

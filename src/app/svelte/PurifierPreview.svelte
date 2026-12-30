@@ -183,9 +183,9 @@
   function previewRebuildKey(currentLayout: LayoutResult): string {
     // Drop settings that never change the rendered scene, so editing them does not
     // tear down and rebuild the whole three.js scene: the room-size, baseline-ACH,
-    // operating-cost, and custom-fan-spec fields feed only the CADR and cost panels.
-    // fanModel and the display toggles/colors DO shape the scene (box-fan visual,
-    // shown parts), so they stay in the key.
+    // operating-cost, custom-fan-spec, and filter-grade fields feed only the CADR and
+    // cost panels. fanModel and the display toggles/colors DO shape the scene (box-fan
+    // visual, shown parts), so they stay in the key.
     return JSON.stringify({
       ...currentLayout.rawSettings,
       autoRotate: undefined,
@@ -201,6 +201,7 @@
       customFanNoise: undefined,
       customFanCurrent: undefined,
       customFanWatts: undefined,
+      filterGrade: undefined,
       assembledTempestPresetId: isTempestPrintDesignId(currentLayout.configuration.printDesign.id)
         ? assembledTempestPresetId(currentLayout)
         : undefined,

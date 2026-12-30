@@ -21,7 +21,7 @@ import {
   type FanGroup,
   type GrillLoss,
 } from "@/domain/purifier/cadr";
-import { matchedStockCadrPreset } from "@/domain/purifier/filterPresets";
+import { stockFilterCadrCalibration } from "@/domain/purifier/filterPresets";
 
 // Whether the build runs a 20" box/exhaust fan (tower with box-exhaust top) rather
 // than a grid of PC fans.
@@ -149,8 +149,15 @@ export function estimateBuildCadr(input: BuildCadrInput): CadrEstimate {
   const { configuration: config, rawSettings: raw, fanCount } = input;
   const filter = { w: config.filter.width, l: config.filter.depth, t: config.filter.thickness };
   // A matched stock filter pins its own resistance/efficiency/area (PC mode); custom
-  // sizes leave this undefined and fall back to the MERV-13 furnace baseline.
-  const calibration = matchedStockCadrPreset(config.filter.width, config.filter.depth, config.filter.thickness)?.cadr;
+  // sizes leave this undefined and fall back to the MERV-13 furnace baseline. Sizes
+  // sold in several media grades at one footprint resolve the selected grade, since
+  // the dimensions alone cannot tell them apart.
+  const calibration = stockFilterCadrCalibration(
+    config.filter.width,
+    config.filter.depth,
+    config.filter.thickness,
+    raw.filterGrade,
+  );
   const nFilters = buildFilterCount(config);
   const group = fanGroupForBuild(config);
   const mode: CadrFanMode = isBoxExhaustBuild(config) ? "box" : "pc";

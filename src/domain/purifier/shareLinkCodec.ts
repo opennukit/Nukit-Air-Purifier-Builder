@@ -30,7 +30,7 @@ import { defaultSettings } from "@/domain/purifier/settingsModel";
 // Bump when appending trailing fields (see `since`). The decoder accepts every
 // version from 1..SHARE_TOKEN_VERSION: older tokens simply lack the newer trailing
 // fields and fall back to their defaults, so existing links keep working.
-const SHARE_TOKEN_VERSION = 2;
+const SHARE_TOKEN_VERSION = 3;
 
 // ##############################
 // Field schema
@@ -186,6 +186,10 @@ const SCHEMA: readonly Field[] = [
   // v2: two-filter fan-chamber gap override (-1 = Auto). Appended last so v1 tokens
   // (which end before it) stay decodable; they fall back to the Auto default.
   { key: "fanChamberDepth", type: num(), since: 2 },
+  // v3: the media grade chosen within a filter size sold in several grades at one
+  // footprint (empty = that size's default grade). Appended last for the same reason
+  // as the field above, so v1 and v2 tokens stay decodable.
+  { key: "filterGrade", type: str(), since: 3 },
 ];
 
 // Fallback string values for optional fields that may be absent from the source
@@ -198,6 +202,8 @@ const FALLBACKS: Record<string, string> = {
   printVolume: "bed-256",
   // v1 tokens predate this field; decode them as the Auto default.
   fanChamberDepth: String(defaultSettings.fanChamberDepth),
+  // v1 and v2 tokens predate this field; decode them as the default grade.
+  filterGrade: defaultSettings.filterGrade,
 };
 
 // Exposed for the schema-coverage test.

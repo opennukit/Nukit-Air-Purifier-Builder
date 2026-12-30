@@ -17,7 +17,12 @@ import type {
 } from "@/domain/purifier/designPresets";
 import { formatMillimeters } from "@/domain/purifier/settingsCodec";
 import type { RawPurifierSettings } from "@/domain/purifier/settingsModel";
-import { filterHasStockCadrData, matchedFilterSizePreset } from "@/domain/purifier/filterPresets";
+import {
+  filterHasStockCadrData,
+  matchedFilterSizePreset,
+  matchedStockCadrPreset,
+  resolveFilterMediaGrade,
+} from "@/domain/purifier/filterPresets";
 import { staticReferenceFilesUrl } from "@/app/externalLinks";
 import type { PreviewMode } from "@/app/workbench/previewMode";
 import type { LayoutResult } from "@/fabrication/purifierLayout";
@@ -560,11 +565,22 @@ function rectangularFilterSize(currentSettings: RawPurifierSettings): string {
     currentSettings.filterDepth,
     currentSettings.filterThickness,
   );
+  // A size sold in several media grades names the chosen one, so the parts list says
+  // which filter to actually buy. Resolved on the wider CADR tolerance rather than the
+  // exact label match, so a panel measured a couple of millimeters off still reports
+  // the grade its estimate is using.
+  const grade = resolveFilterMediaGrade(
+    matchedStockCadrPreset(currentSettings.filterWidth, currentSettings.filterDepth, currentSettings.filterThickness),
+    currentSettings.filterGrade,
+  );
+  const withGrade = (label: string): string => (grade === undefined ? label : `${label}, ${grade.label}`);
   if (preset !== undefined) {
-    return preset.label;
+    return withGrade(preset.label);
   }
   const whole = (value: number) => formatMillimeters(Math.round(value));
-  return `${whole(currentSettings.filterWidth)} x ${whole(currentSettings.filterDepth)} x ${whole(currentSettings.filterThickness)}`;
+  return withGrade(
+    `${whole(currentSettings.filterWidth)} x ${whole(currentSettings.filterDepth)} x ${whole(currentSettings.filterThickness)}`,
+  );
 }
 
 // The static design's recommended filter has a nominal trade size; once the

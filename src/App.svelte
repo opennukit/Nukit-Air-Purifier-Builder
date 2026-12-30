@@ -46,7 +46,13 @@
   } from "@/domain/purifier/fans";
   import { BOX_FAN_MODELS, CFM_PER_M3H, CUSTOM_FAN_ID, M3H_PER_CFM, pcFanModelsForGroup, type FanGroup, type CadrEstimate } from "@/domain/purifier/cadr";
   import { resolveFanModelId, type CadrFanMode } from "@/domain/purifier/buildCadr";
-  import { filterHasStockCadrData, filterSizePresets, matchedFilterSizePreset } from "@/domain/purifier/filterPresets";
+  import {
+    filterHasStockCadrData,
+    filterSizePresets,
+    matchedFilterSizePreset,
+    matchedStockCadrPreset,
+    resolveFilterMediaGrade,
+  } from "@/domain/purifier/filterPresets";
   import {
     advancedJointControls,
     cordHoleInfo,
@@ -683,6 +689,19 @@
   $: selectedFilterSize =
     matchedFilterSizePreset(settings.filterWidth, settings.filterDepth, settings.filterThickness)?.id ?? "custom";
 
+  // The grade control only appears for a size sold in several media grades at one
+  // footprint; every other size leaves this empty and hides it. Matched on the wider
+  // CADR tolerance, not the selector's exact match, so the control is offered wherever
+  // the grade actually reaches the estimate. A panel measured a few millimeters off
+  // still earns a calibrated estimate, and must stay able to say which grade it is.
+  $: matchedFilterPreset = matchedStockCadrPreset(
+    settings.filterWidth,
+    settings.filterDepth,
+    settings.filterThickness,
+  );
+  $: filterGradeOptions = matchedFilterPreset?.grades ?? [];
+  $: selectedFilterGrade = resolveFilterMediaGrade(matchedFilterPreset, settings.filterGrade)?.id ?? "";
+
   function updateFilterSizePreset(event: Event): void {
     const id = (event.target as HTMLSelectElement).value;
     const preset = filterSizePresets.find((entry) => entry.id === id);
@@ -694,9 +713,16 @@
       filterWidth: preset.width,
       filterDepth: preset.depth,
       filterThickness: preset.thickness,
+      // Clear the grade so the new size starts on its own default rather than
+      // carrying over an id that belonged to the previous filter.
+      filterGrade: "",
       // The width drives the box/exhaust auto sizes, so refresh them too.
       ...boxExhaustDiametersForWidth(preset.width),
     });
+  }
+
+  function updateFilterGrade(event: Event): void {
+    commitSettings({ ...settings, filterGrade: (event.target as HTMLSelectElement).value });
   }
 
   // Swap filter width and length to flip the box between wide and tall. The
@@ -815,8 +841,8 @@
 
   function achVerdictText(ach: number): string {
     if (ach >= 5) return "excellent (≥5 ACH)";
-    if (ach >= 3) return "good (3–5 ACH)";
-    if (ach >= 1) return "marginal (1–3 ACH)";
+    if (ach >= 3) return "good (3 to 5 ACH)";
+    if (ach >= 1) return "marginal (1 to 3 ACH)";
     return "very low (<1 ACH)";
   }
 
@@ -1928,7 +1954,7 @@
           {/snippet}
           {#snippet costControls()}
             <label class="field">
-              <span>Currency {@render infoTip("info-currencySymbol", "Currency symbol for the operating-cost estimate. Symbol only — enter the price in that currency; no conversion is applied.")}</span>
+              <span>Currency {@render infoTip("info-currencySymbol", "Currency symbol for the operating-cost estimate. Symbol only, so enter the price in that currency; no conversion is applied.")}</span>
               <select name="currencySymbol" onchange={updateCurrencySymbol}>
                 {#each currencySymbolOptions as sym}
                   <option value={sym} selected={settings.currencySymbol === sym}>{sym}</option>
@@ -2185,6 +2211,16 @@
                         <option value="custom" selected={selectedFilterSize === "custom"}>Custom</option>
                       </select>
                     </label>
+                    {#if filterGradeOptions.length > 0}
+                      <label class="field" data-filter-grade>
+                        <span>Filter grade {@render infoTip("info-filterGrade", "This size is sold in several media grades at the same outer dimensions, so the grade can't be worked out from your measurements. It changes the performance estimate only, never the cut geometry. A higher grade captures more fine particles for a little more pressure drop, and the extra capture outweighs the lost airflow, so it estimates better.")}</span>
+                        <select name="filterGrade" onchange={updateFilterGrade}>
+                          {#each filterGradeOptions as grade}
+                            <option value={grade.id} selected={selectedFilterGrade === grade.id}>{grade.label}</option>
+                          {/each}
+                        </select>
+                      </label>
+                    {/if}
                     <div class="custom-dimensions" data-custom-filter-dimensions>
                       <div class="dimension-swap-row">
                         {@render dimensionField(filterDimensionControls[0])}

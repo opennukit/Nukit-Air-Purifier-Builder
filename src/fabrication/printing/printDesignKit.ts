@@ -46,6 +46,9 @@ export function printKitCacheKey(
     // Fan model and custom-fan specs feed the CADR estimate and the box-fan visual,
     // never the kit meshes (the fan bore comes from fanDiameter, which stays in).
     fanModel,
+    // The filter's media grade feeds the CADR estimate only; the cavity comes from the
+    // measured dimensions, which stay in.
+    filterGrade,
     customFanAirflow,
     customFanPressure,
     customFanNoise,
