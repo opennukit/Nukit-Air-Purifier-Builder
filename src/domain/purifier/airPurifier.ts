@@ -39,6 +39,7 @@ import {
 import type { Millimeters } from "@/domain/units";
 import type { FilterDimensions } from "@/domain/purifier/filter";
 import { canonicalFilterMediaGradeId } from "@/domain/purifier/filterPresets";
+import { limitDovetailTaper, limitFingerPlay } from "@/domain/purifier/jointLimits";
 import type { ReferenceScale } from "@/fabrication/laser/cutSettings";
 
 // #######################################
@@ -111,7 +112,7 @@ export function normalizeSettings(input: PurifierInput): PurifierSettings {
     kerfFit: isHandCut ? 0 : clamp(raw.kerfFit, 0, 1),
     labels: raw.labels,
     referenceScale: referenceScaleFromNumber(raw.referenceScale),
-    joints: normalizeJointSettings(raw),
+    joints: normalizeJointSettings(raw, materialThickness, isHandCut ? 0 : clamp(raw.kerfFit, 0, 1)),
     cordHole: {
       diameter: normalizeCordHoleDiameter(raw.cordHoleDiameter),
       wall: raw.cordHoleWall,
@@ -1057,19 +1058,22 @@ function normalizeBackFanCount(value: number): number {
   return truncated < 0 ? -1 : truncated;
 }
 
-function normalizeJointSettings(settings: RawPurifierSettings): JointSettings {
+function normalizeJointSettings(settings: RawPurifierSettings, materialThickness: Millimeters, kerfFit: Millimeters): JointSettings {
+  const spaceMultiplier = clamp(settings.fingerSpaceMultiplier, 0.5, 8);
+  const sizeMultiplier = clamp(settings.dovetailSizeMultiplier, 0.75, 8);
+  const depthMultiplier = clamp(settings.dovetailDepthMultiplier, 0.5, 2);
   return {
     finger: {
       widthMultiplier: clamp(settings.fingerWidthMultiplier, 0.5, 8),
-      spaceMultiplier: clamp(settings.fingerSpaceMultiplier, 0.5, 8),
-      playMultiplier: clamp(settings.fingerPlayMultiplier, 0, 1),
+      spaceMultiplier,
+      playMultiplier: limitFingerPlay(clamp(settings.fingerPlayMultiplier, 0, 1), spaceMultiplier),
       holeWidthMultiplier: clamp(settings.fingerHoleWidthMultiplier, 0.5, 2),
       holeOffsetMultiplier: clamp(settings.fingerHoleOffsetMultiplier, 0.75, 4),
     },
     dovetail: {
-      sizeMultiplier: clamp(settings.dovetailSizeMultiplier, 0.75, 8),
-      depthMultiplier: clamp(settings.dovetailDepthMultiplier, 0.5, 2),
-      taper: clamp(settings.dovetailTaper, 0, 80),
+      sizeMultiplier,
+      depthMultiplier,
+      taper: limitDovetailTaper(clamp(settings.dovetailTaper, 0, 80), sizeMultiplier, depthMultiplier, kerfFit / materialThickness),
     },
   };
 }

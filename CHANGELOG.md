@@ -4,6 +4,19 @@ All changes on this branch since `main`, grouped by area. The complete
 commit-by-commit list is in the Appendix at the bottom. Every change is
 committed; the build (`bun run build`) and full test suite (`bun test`) pass.
 
+## Laser: joint settings that cannot be cut are now limited
+- "Finger play" at or above "Finger space" left no material between slots. Equal values
+  stopped the app with an error, including when a link carrying them was opened, and
+  higher ones drew overlapping cut lines. Play is now kept just below the space.
+- A steep "Dovetail taper" on a small or shallow dovetail did the same. The taper is now
+  lowered to the steepest one that size and depth can hold.
+- Cut files are unchanged for every combination that already produced a usable outline.
+
+## Phones: pages no longer run wider than the screen
+- The builder's license notes stack below 720 px instead of sitting in one row.
+- The methodology page puts its contents list above the text below 820 px, as the help
+  page does, instead of beside it.
+
 ## More than one row of wall fans in a wide chamber
 - A two-filter box (3D print, laser cut, or hand cut) whose "Chamber width" fits them can now stack extra rows
   of fans on each fanned wall. A "Fan rows" menu appears in Advanced beside the chamber

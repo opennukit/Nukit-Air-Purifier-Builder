@@ -2296,6 +2296,16 @@ Mobile Layout
     margin-bottom: 10px;
   }
 
+  /* The license notes are side by side on wide screens; four of them in one row are
+     wider than a phone, so give each its own line. */
+  .app-footer {
+    flex-wrap: wrap;
+  }
+
+  .app-footer p {
+    flex-basis: 100%;
+  }
+
   .topbar-actions {
     justify-content: flex-start;
   }

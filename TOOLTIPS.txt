@@ -143,7 +143,7 @@ Dovetail tooth size, as a multiple of material thickness.
 
 [info-dovetailTaper]
 more: false
-Dovetail flare angle in degrees. Steeper locks harder but is tighter to assemble.
+Dovetail flare angle in degrees. Steeper locks harder but is tighter to assemble. Small or shallow dovetails can't hold a steep angle, so it is lowered to one that can be cut.
 
 [info-fansBottom]
 more: false
@@ -175,7 +175,7 @@ Width of the slots that the mating fingers pass through, as a multiple of thickn
 
 [info-fingerPlayMultiplier]
 more: false
-Extra play added to finger slots for an easier fit, as a multiple of thickness. 0 = tight press fit.
+Extra play added to finger slots for an easier fit, as a multiple of thickness. 0 = tight press fit. Always kept below Finger space, so there is material left between slots.
 
 [info-fingerSpaceMultiplier]
 more: false

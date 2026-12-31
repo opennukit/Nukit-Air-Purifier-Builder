@@ -676,10 +676,10 @@
     fingerSpaceMultiplier: "Gap between fingers, as a multiple of material thickness.",
     fingerHoleWidthMultiplier: "Width of the slots that the mating fingers pass through, as a multiple of thickness.",
     fingerHoleOffsetMultiplier: "How far the finger-hole rows sit in from the panel edge, as a multiple of thickness.",
-    fingerPlayMultiplier: "Extra play added to finger slots for an easier fit, as a multiple of thickness. 0 = tight press fit.",
+    fingerPlayMultiplier: "Extra play added to finger slots for an easier fit, as a multiple of thickness. 0 = tight press fit. Always kept below Finger space, so there is material left between slots.",
     dovetailSizeMultiplier: "Dovetail tooth size, as a multiple of material thickness.",
     dovetailDepthMultiplier: "How far the dovetails interlock, as a multiple of thickness.",
-    dovetailTaper: "Dovetail flare angle in degrees. Steeper locks harder but is tighter to assemble.",
+    dovetailTaper: "Dovetail flare angle in degrees. Steeper locks harder but is tighter to assemble. Small or shallow dovetails can't hold a steep angle, so it is lowered to one that can be cut.",
   };
 
   $: filterSlotPlacementControls = isFourFilterTower
