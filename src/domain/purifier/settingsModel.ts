@@ -78,7 +78,10 @@ export type ResolvedFanBanks = FanBanks<number>;
 export type BuildFanSummary =
   | {
       readonly type: "wall-banks";
+      // Every fan on each wall, all rows together.
       readonly resolvedFans: ResolvedFanBanks;
+      // Rows those fans are cut in (1 unless a wide two-filter chamber stacks more).
+      readonly fanRows: number;
       // One-side "Back" fan grid count (laser), in addition to the wall banks.
       readonly backPlateFans: number;
       // A cord bore that overlaps a fan opening on its wall after the fan row was
@@ -128,7 +131,7 @@ export type CuttingSettings = {
   // filter flanges (where the fans sit), in mm. -1 = Auto (fan-diameter driven).
   // Lets builders open the chamber for oversized fan gaskets.
   fanChamberDepth: Millimeters;
-  // 3D-print two-filter sandwich only: rows of wall fans to stack across the fan
+  // Two-filter builds only: rows of wall fans to stack across the fan
   // chamber. Capped at what the chamber width fits when the model is built.
   fanRows: number;
   // Laser/hand-cut box: extra gap left around the filter so it slides into the box
@@ -320,7 +323,7 @@ export type RawPurifierSettings = {
   // Two-filter sandwich only: manual override for the gap between the two inside
   // filter flanges (where the fans sit), in mm. -1 = Auto (fan-diameter driven).
   fanChamberDepth: Millimeters;
-  // 3D-print two-filter sandwich only: rows of wall fans across the chamber (1 or
+  // Two-filter builds only: rows of wall fans across the chamber (1 or
   // more). A request the chamber is too narrow for falls back to what fits.
   fanRows: number;
   // Tempest-only: diameter of the printed alignment-pin holes along each seam, in

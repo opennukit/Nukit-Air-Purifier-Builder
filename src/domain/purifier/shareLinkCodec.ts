@@ -190,7 +190,7 @@ const SCHEMA: readonly Field[] = [
   // footprint (empty = that size's default grade). Appended last for the same reason
   // as the field above, so v1 and v2 tokens stay decodable.
   { key: "filterGrade", type: str(), since: 3 },
-  // v4: rows of wall fans in a two-filter 3D-print chamber. Older tokens predate it and
+  // v4: rows of wall fans in a two-filter chamber. Older tokens predate it and
   // decode as one row, which is what they were built with.
   { key: "fanRows", type: num(), since: 4 },
 ];

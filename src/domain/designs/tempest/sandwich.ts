@@ -1,3 +1,4 @@
+import { fanRowOffsets, fanRowsToBuild, maxFanRows } from "@/domain/fanRows";
 import type { Millimeters } from "@/domain/units";
 import { assertNever } from "./topology";
 import {
@@ -72,25 +73,12 @@ function sandwichChamberDepth(settings: TempestSettings, filterCount: 1 | 2): Mi
   return settings.fan.diameter + HORIZONTAL_FAN_VERTICAL_PADDING_MM;
 }
 
-// The most rows of wall fans the chamber fits, at the same gap the columns keep and
-// the same headroom a single row gets. One filter always has one row: its chamber
-// follows the fan. Never below one, so a chamber set narrower than the fan keeps the
-// single row it has always had.
+// The most rows of wall fans the chamber fits. One filter always has one row: its
+// chamber follows the fan.
 function maxWallFanRows(settings: TempestSettings, filterCount: 1 | 2): number {
-  if (filterCount !== 2) {
-    return 1;
-  }
-  const pitch = fanSpacing(settings.fan.diameter);
-  const stack = sandwichChamberDepth(settings, filterCount) - HORIZONTAL_FAN_VERTICAL_PADDING_MM - settings.fan.diameter;
-  return Math.max(1, Math.floor(1 + stack / pitch));
-}
-
-// Row centers spread evenly about the chamber midline: each row takes an equal share
-// of the chamber, but never closer together than the minimum fan pitch. Only used for
-// two or more rows; a single row keeps horizontalFanVerticalCenter.
-function wallFanRowCenters(rows: number, chamberDepth: Millimeters, midline: Millimeters, fanDiameter: Millimeters): readonly Millimeters[] {
-  const pitch = Math.max(fanSpacing(fanDiameter), chamberDepth / rows);
-  return Array.from({ length: rows }, (_, row) => midline + (row - (rows - 1) / 2) * pitch);
+  return filterCount === 2
+    ? maxFanRows(sandwichChamberDepth(settings, filterCount), settings.fan.diameter, HORIZONTAL_FAN_VERTICAL_PADDING_MM)
+    : 1;
 }
 
 export function createSandwichBox(settings: TempestSettings, frame: TempestFrameModel): TempestBoxEnvelope {
@@ -200,11 +188,13 @@ export function createSandwichFanLayout(
     settings.cordPassThrough.type === "wall" ? settings.cordPassThrough.diameter : 0,
   );
   const maximumRows = maxWallFanRows(settings, filterCount);
-  const rows = Math.min(maximumRows, Math.max(1, finiteNonNegativeInteger(settings.fan.wallFanRows ?? 1, 1)));
+  const rows = fanRowsToBuild(settings.fan.wallFanRows ?? 1, maximumRows);
   const rowVerticalCenters =
     rows === 1
       ? [singleRowCenter]
-      : wallFanRowCenters(rows, sandwichChamberDepth(settings, filterCount), box.wallHeight / 2, settings.fan.diameter);
+      : fanRowOffsets(rows, sandwichChamberDepth(settings, filterCount), settings.fan.diameter).map(
+          (offset) => box.wallHeight / 2 + offset,
+        );
   // A shallow one-side panel can't fit a fan body in its short side walls, so the
   // wall fans are forced off there (the Back grid lies flat on the plate and is
   // unaffected). The taller wall-mount and 2-filter sandwich are never affected.

@@ -122,7 +122,12 @@ export type CutPanel = LaidOutCutPanel;
 // share the panel frame) so the same "cord runs through a fan" build warning the
 // 3D-print path emits also covers the laser cut sheet.
 const CORD_FAN_PANEL_CLEARANCE_MM = 1;
-export function cutPanelsCordThroughFan(panels: readonly CutPanel[]): boolean {
+// A fan's square frame reaches 2 mm past its opening on each side. That matters once
+// rows stack, where a cord can sit in the narrow gap between two frames while still
+// clearing both round openings.
+const FAN_FRAME_BEYOND_OPENING_MM = 2;
+export function cutPanelsCordThroughFan(panels: readonly CutPanel[], fanRows = 1): boolean {
+  const clearance = CORD_FAN_PANEL_CLEARANCE_MM + (fanRows > 1 ? FAN_FRAME_BEYOND_OPENING_MM : 0);
   for (const panel of panels) {
     const circles = panel.cuts.filter((cut): cut is CircleCut => cut.type === "circle");
     const cord = circles.find((circle) => circle.role === "cord");
@@ -134,7 +139,7 @@ export function cutPanelsCordThroughFan(panels: readonly CutPanel[]): boolean {
         continue;
       }
       const distance = Math.hypot(fan.cx - cord.cx, fan.cy - cord.cy);
-      if (distance < fan.radius + cord.radius + CORD_FAN_PANEL_CLEARANCE_MM) {
+      if (distance < fan.radius + cord.radius + clearance) {
         return true;
       }
     }
@@ -370,6 +375,18 @@ function annText(x: number, y: number, text: string, fontSize = DIM_TEXT_MM): Sh
 const DIM_STEP_MM = 16; // spacing between stacked coordinate dimensions (room for "nnn mm")
 const DIM_COORD_TEXT_MM = 5;
 
+// Left margin the stacked height dimensions need: one level per located fan or cord
+// row, plus the overall height outermost, plus room for the outermost value.
+export function handCutLeftMarginMm(panels: readonly { readonly cuts: readonly CutFeature[] }[]): number {
+  const levels = panels.map((panel) => {
+    const located = panel.cuts.filter(
+      (cut): cut is CircleCut => cut.type === "circle" && (cut.role === "fan" || cut.role === "cord"),
+    );
+    return uniqueRounded(located.map((cut) => cut.cy)).length + 1;
+  });
+  return DIM_OFFSET_MM + (Math.max(1, ...levels) + 1) * DIM_STEP_MM;
+}
+
 function panelDimensionShapes(panel: LaidOutCutPanel, offset: SheetPlacement): Shape[] {
   const out: Shape[] = [];
   const x0 = offset.x;
@@ -405,8 +422,10 @@ function panelDimensionShapes(panel: LaidOutCutPanel, offset: SheetPlacement): S
   // offset dims (the grid repeats at every fan), placed at the fan's bottom-right
   // corner. The diameter callouts are routed to the bottom margin (below), so the
   // offset dims and the callouts never share space.
-  if (fans.length > 0 && screws.length > 0) {
-    const fan = fans[0];
+  // Taken from the row nearest the bottom margin, so the callout leaders below never
+  // run across another row's openings.
+  const fan = fans.find((candidate) => fans.every((other) => other.cy <= candidate.cy + 0.5));
+  if (fan !== undefined && screws.length > 0) {
     const corner = screws
       .filter((s) => Math.hypot(s.cx - fan.cx, s.cy - fan.cy) < fan.radius * 2.2 && s.cx >= fan.cx && s.cy >= fan.cy)
       .at(0);
@@ -420,10 +439,10 @@ function panelDimensionShapes(panel: LaidOutCutPanel, offset: SheetPlacement): S
   // margin, spaced across the panel so they never overlap the position dims or
   // each other.
   const labelY = y0 + h + DIM_OFFSET_MM;
-  if (fans[0] !== undefined) {
-    diameterLeaderDown(out, x0 + fans[0].cx, y0 + fans[0].cy + fans[0].radius, labelY, `${countPrefix(fans.length)}Ø${num(fans[0].radius * 2)} fan`);
+  if (fan !== undefined) {
+    diameterLeaderDown(out, x0 + fan.cx, y0 + fan.cy + fan.radius, labelY, `${countPrefix(fans.length)}Ø${num(fan.radius * 2)} fan`);
   }
-  const screwBore = bottomLeftScrew(screws, fans[0]);
+  const screwBore = bottomLeftScrew(screws, fan);
   if (screwBore !== undefined) {
     diameterLeaderDown(out, x0 + screwBore.cx, y0 + screwBore.cy + screwBore.radius, labelY, `${countPrefix(screws.length)}Ø${num(screwBore.radius * 2)} screw`);
   }

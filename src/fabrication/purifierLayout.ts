@@ -21,7 +21,7 @@ import { matchTopology } from "@/domain/designs/tempest/topology";
 import { createAirPurifierGeometry } from "@/domain/purifier/geometry";
 import type { CutPanel } from "@/fabrication/laser/cutGeometry";
 import { cutPanelsCordThroughFan } from "@/fabrication/laser/cutGeometry";
-import { createAirPurifierCutSheet, resolveWallFanCounts, laserBackPlateFanMax } from "@/fabrication/laser/panels";
+import { createAirPurifierCutSheet, resolveWallFanCounts, laserBackPlateFanMax, laserWallFanRows } from "@/fabrication/laser/panels";
 import { createTempestSettingsFromConfiguration } from "@/fabrication/printing/designs/tempest/settings";
 import { renderBoxesDocumentSvg } from "@/ports/boxes/svg";
 import { renderBoxesDocumentDxf } from "@/ports/boxes/dxf";
@@ -70,6 +70,9 @@ export type LayoutResult = {
   // Most fans the laser one-side Back plate can fit (0 otherwise), so the UI can
   // offer an exact Back fan count like the tower plates.
   readonly laserBackFanMax: number;
+  // Most rows of wall fans the laser or hand cut chamber fits (1 when only one does, and
+  // for every other build), so the UI can offer the "Fan rows" control.
+  readonly laserFanRowsMax: number;
 };
 
 export function createLayout(input: RawPurifierSettings | PurifierDraft): LayoutResult {
@@ -126,6 +129,7 @@ export function createLayout(input: RawPurifierSettings | PurifierDraft): Layout
     towerTopFanMax,
     towerBottomFanMax,
     laserBackFanMax,
+    laserFanRowsMax: laserWallFanRows(configuration).maximumRows,
   };
 }
 
@@ -243,8 +247,9 @@ function createBuildFanSummary(
   return {
     type: "wall-banks",
     resolvedFans: resolvedWallFans,
+    fanRows: laserWallFanRows(configuration).rows,
     backPlateFans,
-    cordThroughFan: cutPanelsCordThroughFan(cutPanels),
+    cordThroughFan: cutPanelsCordThroughFan(cutPanels, laserWallFanRows(configuration).rows),
   };
 }
 

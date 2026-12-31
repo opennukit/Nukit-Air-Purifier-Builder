@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { tempestCordFanCollision } from "@/domain/designs/tempest/cordFanCollision";
 import { createTempestModel, type TempestModel } from "@/domain/designs/tempest/model";
 import { decodeSettings, encodeSettings } from "@/domain/purifier/settingsCodec";
-import { defaultSettings, type RawPurifierSettings } from "@/domain/purifier/settingsModel";
+import type { RawPurifierSettings } from "@/domain/purifier/settingsModel";
 import { decodeShareToken, encodeShareToken } from "@/domain/purifier/shareLinkCodec";
 import { featureAwarePrintableChunkGrid, grillFacesInPose } from "@/fabrication/printing/designs/tempest/chunkSlicing";
 import { createTempestSettingsFromConfiguration } from "@/fabrication/printing/designs/tempest/settings";
@@ -147,11 +147,5 @@ describe("wall fan rows", () => {
     const query = encodeSettings({ ...wide, fanRows: 2 });
     expect(decodeSettings(query).fanRows).toBe(2);
     expect(decodeSettings(decodeShareToken(encodeShareToken(query))).fanRows).toBe(2);
-  });
-
-  test("a laser build carries the setting without using it", () => {
-    const laser: RawPurifierSettings = { ...defaultSettings, printDesign: "nukit-open-air", filters: 2, fanChamberDepth: 300 };
-    const strip = (raw: RawPurifierSettings) => JSON.stringify(createLayout(raw).fabrication);
-    expect(strip({ ...laser, fanRows: 2 })).toBe(strip(laser));
   });
 });

@@ -172,12 +172,13 @@ function tightFanMarginLabels(layout: LayoutResult): string[] {
 
   const fanDiameter = layout.configuration.fan.spec.diameter;
   const filterWidth = layout.configuration.filter.width;
-  const { resolvedFans } = layout.summary.fans;
+  // Margins run along the wall, so they depend on the fans in one row, not the total.
+  const { resolvedFans, fanRows } = layout.summary.fans;
   return [
-    fanMarginLabel("Left", resolvedFans.left, layout.summary.workingDepth, fanDiameter),
-    fanMarginLabel("Right", resolvedFans.right, layout.summary.workingDepth, fanDiameter),
-    fanMarginLabel("Top", resolvedFans.top, filterWidth, fanDiameter),
-    fanMarginLabel("Bottom", resolvedFans.bottom, filterWidth, fanDiameter),
+    fanMarginLabel("Left", resolvedFans.left / fanRows, layout.summary.workingDepth, fanDiameter),
+    fanMarginLabel("Right", resolvedFans.right / fanRows, layout.summary.workingDepth, fanDiameter),
+    fanMarginLabel("Top", resolvedFans.top / fanRows, filterWidth, fanDiameter),
+    fanMarginLabel("Bottom", resolvedFans.bottom / fanRows, filterWidth, fanDiameter),
   ].filter((label) => label !== null);
 }
 

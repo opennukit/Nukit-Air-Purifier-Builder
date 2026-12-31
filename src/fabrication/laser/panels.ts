@@ -1,9 +1,11 @@
+import { fanRowOffsets, fanRowsToBuild, maxFanRows } from "@/domain/fanRows";
 import type { CordHoleWall, PurifierSettings } from "@/domain/purifier/settingsModel";
 import type { FilterCount } from "@/domain/purifier/designPresets";
 import type { FanCountRequest, FanDiameter } from "@/domain/purifier/fans";
 import { createAirPurifierGeometry, fanCenterYForWall, oneSideBackFanBoxDepth, twoFilterFanChamberOverride, type AirPurifierGeometry } from "@/domain/purifier/geometry";
 import {
   cutPanelsToDocument,
+  handCutLeftMarginMm,
   edgeSections,
   fingerHoleCutsAt,
   layoutCutPanelsInColumn,
@@ -39,10 +41,11 @@ export function createAirPurifierCutSheet(settings: PurifierSettings): AirPurifi
   // (height dimension) and above (width dimension + hole callout).
   const handCut = settings.design.type === "laser-cut" && settings.design.cutStyle === "hand";
   const gap = handCut ? 104 : boxesPartSpacing(settings);
+  const cutPanels = createAirPurifierCutPanels(settings);
   const panels = layoutCutPanelsInColumn(
-    createAirPurifierCutPanels(settings),
+    cutPanels,
     gap,
-    handCut ? 112 : 0,
+    handCut ? Math.max(112, handCutLeftMarginMm(cutPanels)) : 0,
     handCut ? 104 : 0,
   );
   return {
@@ -89,7 +92,7 @@ export function createAirPurifierCutPanels(settings: PurifierSettings): CutPanel
   // must grow to match or the top of the box is left open.
   const rearWallHeight = handCut
     ? chamberHeight
-    : (oneSideBackFanBoxDepth(settings) ?? twoFilterFanChamberOverride(settings) ?? fanDiameter);
+    : laserRearWallHeight(settings);
   // Hand-cut lap joints: the top/bottom fan walls wrap OUTSIDE the two side walls,
   // so they run the full outer width (filter width plus one wall thickness at each
   // end) while the side walls fit BETWEEN them at the filter depth. The cavity then
@@ -652,6 +655,39 @@ function backGridLess(a: readonly number[], b: readonly number[]): boolean {
 }
 
 // #######################################
+// Wall Fan Rows
+// #######################################
+
+// Clearance one row of fans gets beyond the fan itself, both sides together. The
+// laser chamber keeps 2 mm; hand cut keeps the 4 mm per side its fans are seated with.
+const laserFanRowHeadroom = 2;
+const handCutFanRowHeadroom = 8;
+
+export type WallFanRows = {
+  // Rows being cut, already capped at what the chamber fits.
+  readonly rows: number;
+  // The most the chamber fits, which is what the "Fan rows" control offers.
+  readonly maximumRows: number;
+  // Each row's center, measured from the center a single row would use.
+  readonly offsets: readonly number[];
+};
+
+// Extra rows need the two-filter chamber opened with the "Chamber width" override;
+// at its automatic width only one row ever fits, and a one-filter box has no such
+// chamber.
+export function laserWallFanRows(settings: PurifierSettings): WallFanRows {
+  const chamber = twoFilterFanChamberOverride(settings);
+  if (settings.design.type !== "laser-cut" || chamber === undefined) {
+    return { rows: 1, maximumRows: 1, offsets: [0] };
+  }
+  const headroom = settings.design.cutStyle === "hand" ? handCutFanRowHeadroom : laserFanRowHeadroom;
+  const diameter = settings.fan.spec.diameter;
+  const maximumRows = maxFanRows(chamber, diameter, headroom);
+  const rows = fanRowsToBuild(settings.cutting.fanRows, maximumRows);
+  return { rows, maximumRows, offsets: fanRowOffsets(rows, chamber, diameter) };
+}
+
+// #######################################
 // Fan Wall Panels
 // #######################################
 
@@ -732,6 +768,7 @@ export function fanEndInsets(
 }
 
 export type WallFanPlan = {
+  // Fans along each wall, per row.
   readonly counts: Record<FanWall, number>;
   readonly insets: Record<FanWall, FanEndInsets | null>;
 };
@@ -762,12 +799,15 @@ export function planWallFans(
   return { counts, insets };
 }
 
+// Every fan on each wall: the plan's per-row counts times the rows being cut.
 export function resolveWallFanCounts(
   settings: PurifierSettings,
   filterWidth: number,
   workingDepth: number,
 ): Record<FanWall, number> {
-  return planWallFans(settings, filterWidth, workingDepth).counts;
+  const { counts } = planWallFans(settings, filterWidth, workingDepth);
+  const { rows } = laserWallFanRows(settings);
+  return { top: counts.top * rows, bottom: counts.bottom * rows, left: counts.left * rows, right: counts.right * rows };
 }
 
 // Fans that fit between the two end insets at the minimum pitch.
@@ -916,15 +956,30 @@ function createCordHoleCut(wall: CordHoleWall, geometry: AirPurifierGeometry, se
   // The "side" (left/center/right) slides the cord along the wall width; the
   // vertical position sits in the fan-clear zone so the cord never runs through
   // the filter. Hand cut makes the front/back walls span the full chamber, so use
-  // the fan-clear zone center (aligned with the fans); the laser rear wall is only
-  // fan-diameter tall and already sits in the fan zone, so its own center is right.
+  // the fan-clear zone center (aligned with the fans); the laser rear wall
+  // already covers just the fan zone, so its own center is right.
   const handCut = settings.design.type === "laser-cut" && settings.design.cutStyle === "hand";
   const cy = handCut
     ? fanCenterYForWall(settings.filterCount, chamberHeight, t, filterHeight, settings.fan.spec.diameter, handCut)
-    : (wall === "back" ? settings.fan.spec.diameter : chamberHeight) / 2;
+    : (wall === "back" ? rearWallCordSpan(settings, width, workingDepth) : chamberHeight) / 2;
   const along = cord.side === "center" ? width / 2 : cord.side === "left" ? Math.max(cord.cornerOffset, margin) : width - Math.max(cord.cornerOffset, margin);
   const cx = clamp(along, margin, width - margin);
   return { type: "circle", cx, cy, radius, role: "cord" };
+}
+
+// The laser rear wall spans the fan chamber: the fan diameter, unless a Box depth or a
+// chamber width override sets it.
+function laserRearWallHeight(settings: PurifierSettings): number {
+  return oneSideBackFanBoxDepth(settings) ?? twoFilterFanChamberOverride(settings) ?? settings.fan.spec.diameter;
+}
+
+// The height the laser rear wall centers its cord hole in: the wall itself. The one
+// exception is a single row of fans on that wall in an opened chamber. Centering there
+// would put the hole in line with the fans, so it keeps its place beside the row.
+function rearWallCordSpan(settings: PurifierSettings, width: number, workingDepth: number): number {
+  const singleFanRow =
+    laserWallFanRows(settings).rows === 1 && planWallFans(settings, width, workingDepth).counts.top > 0;
+  return singleFanRow ? settings.fan.spec.diameter : laserRearWallHeight(settings);
 }
 
 // Clearance kept between the cord bore and any fan opening on the same wall (mm),
@@ -1076,30 +1131,36 @@ function createFanCuts(
   const minCenter = fanDiameter / 2 + 4;
   const maxCenter = height - fanDiameter / 2 - 4;
   const center = minCenter <= maxCenter ? clamp(centerY, minCenter, maxCenter) : height / 2;
-  // Only avoid the cord horizontally if it actually shares the fan row's height.
+  // Extra rows are only allowed where the chamber already clears them, so they sit at
+  // their exact offsets from the midline and need no clamp of their own.
+  const { rows, offsets } = laserWallFanRows(settings);
+  const rowCenters = rows === 1 ? [center] : offsets.map((offset) => centerY + offset);
+  // Only avoid the cord horizontally if it actually shares a fan row's height. The
+  // rows move together so the columns stay lined up.
   const reach = fanDiameter / 2 + (cord?.radius ?? 0) + cordFanClearance;
-  const keepOut = cord && Math.abs(cord.cy - center) < reach ? { x: cord.cx, reach } : null;
+  const keepOut = cord && rowCenters.some((rowCenter) => Math.abs(cord.cy - rowCenter) < reach) ? { x: cord.cx, reach } : null;
   const xs = fanCenterXs(length, fanCount, fanDiameter, keepOut, insets);
 
-  for (let index = 0; index < fanCount; index += 1) {
-    const cx = xs[index];
-    cuts.push({
-      type: "circle",
-      cx,
-      cy: center,
-      radius: kerfCorrectedRadius(Math.max(4, (fanDiameter - 4) / 2), kerfFit),
-      role: "fan",
-      grill,
-    });
-    for (const dx of [-screwOffset, screwOffset]) {
-      for (const dy of [-screwOffset, screwOffset]) {
-        cuts.push({
-          type: "circle",
-          cx: cx + dx,
-          cy: center + dy,
-          radius: kerfCorrectedRadius(settings.cutting.screwHoleDiameter / 2, kerfFit),
-          role: "screw",
-        });
+  for (const cy of rowCenters) {
+    for (const cx of xs) {
+      cuts.push({
+        type: "circle",
+        cx,
+        cy,
+        radius: kerfCorrectedRadius(Math.max(4, (fanDiameter - 4) / 2), kerfFit),
+        role: "fan",
+        grill,
+      });
+      for (const dx of [-screwOffset, screwOffset]) {
+        for (const dy of [-screwOffset, screwOffset]) {
+          cuts.push({
+            type: "circle",
+            cx: cx + dx,
+            cy: cy + dy,
+            radius: kerfCorrectedRadius(settings.cutting.screwHoleDiameter / 2, kerfFit),
+            role: "screw",
+          });
+        }
       }
     }
   }

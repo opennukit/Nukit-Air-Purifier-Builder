@@ -410,13 +410,18 @@
         }
       : { fansLeft: 0, fansRight: 0, fansTop: 0, fansBottom: 0 };
   // Rows of wall fans: the most the two-filter chamber fits, and how many the model
-  // is using (a request saved from a wider chamber is capped, so show what is built).
+  // is using (a request saved from a wider chamber is capped, so show what is built). Laser and
+  // hand cut read the same two figures off the layout.
   $: fanRowsMax =
-    tempestFanModel !== null && tempestFanModel.topology === "sandwich" ? tempestFanModel.fanLayout.maximumRows : 1;
+    tempestFanModel !== null && tempestFanModel.topology === "sandwich"
+      ? tempestFanModel.fanLayout.maximumRows
+      : layout.laserFanRowsMax;
   $: fanRowsUsed =
     tempestFanModel !== null && tempestFanModel.topology === "sandwich"
       ? tempestFanModel.fanLayout.rowVerticalCenters.length
-      : 1;
+      : layout.summary.fans.type === "wall-banks"
+        ? layout.summary.fans.fanRows
+        : 1;
   $: backFanMax =
     tempestFanModel !== null && tempestFanModel.topology === "sandwich"
       ? tempestFanModel.fanLayout.bottomPlate.maximumCount
@@ -1974,6 +1979,18 @@
               </span>
             </label>
           {/snippet}
+          {#snippet fanRowsControl()}
+            {#if fanRowsMax > 1}
+              <label class="field">
+                <span>Fan rows {@render infoTip("info-fanRows", "Stack more than one row of fans on each fanned wall. Only as many rows as the chamber width fits are offered. The same filters pass all the air, so doubling the fans adds clean air but does not double it, and it adds noise and power draw.")}</span>
+                <select name="fanRows" onchange={updateFanRows}>
+                  {#each countOptionsUpTo(fanRowsMax).slice(1) as count}
+                    <option value={count} selected={fanRowsUsed === count}>{count}</option>
+                  {/each}
+                </select>
+              </label>
+            {/if}
+          {/snippet}
           {#snippet costControls()}
             <label class="field">
               <span>Currency {@render infoTip("info-currencySymbol", "Currency symbol for the operating-cost estimate. Symbol only, so enter the price in that currency; no conversion is applied.")}</span>
@@ -2737,16 +2754,7 @@
                           <small>mm</small>
                         </span>
                       </label>
-                      {#if fanRowsMax > 1}
-                        <label class="field">
-                          <span>Fan rows {@render infoTip("info-fanRows", "Stack more than one row of fans on each fanned wall. Only as many rows as the chamber width fits are offered. The same filters pass all the air, so doubling the fans adds clean air but does not double it, and it adds noise and power draw.")}</span>
-                          <select name="fanRows" onchange={updateFanRows}>
-                            {#each countOptionsUpTo(fanRowsMax).slice(1) as count}
-                              <option value={count} selected={fanRowsUsed === count}>{count}</option>
-                            {/each}
-                          </select>
-                        </label>
-                      {/if}
+                      {@render fanRowsControl()}
                     </div>
                   {/if}
                   <div class="advanced-group" data-fan-model-group>
@@ -2909,7 +2917,7 @@
                     <p class="eyebrow advanced-group-label">Fan counts</p>
                     {#each fanPlacementControls as control}
                       <label class="field compact-field">
-                        <span>{control.label} {@render infoTip(`info-${control.name}`, advancedControlInfo[control.name] ?? "Exact number of fans on this wall. 'Auto' fills the wall with as many as fit.")}</span>
+                        <span>{control.label}{fanRowsUsed > 1 ? " per row" : ""} {@render infoTip(`info-${control.name}`, advancedControlInfo[control.name] ?? "Exact number of fans on this wall. 'Auto' fills the wall with as many as fit.")}</span>
                         <select name={control.name} onchange={(event) => updateFanCountSetting(control.name, event)}>
                           <option value={automaticFanCount} selected={settings[control.name] === automaticFanCount}>Auto</option>
                           {#each fixedFanCountOptions as count}
@@ -2934,7 +2942,7 @@
                     <div class="advanced-group" data-fan-chamber-group>
                       <p class="eyebrow advanced-group-label">Fan chamber</p>
                       <label class="field">
-                        <span>Chamber width {@render infoTip("info-fanChamberDepth", "The gap between the two inside filter flanges, where the fans sit. Auto sizes it to the fan diameter. Increase it if your vibration-damping fan gaskets are a little larger than the fans. Leave blank for Auto; enter a value to set the exact width.")}</span>
+                        <span>Chamber width {@render infoTip("info-fanChamberDepth", "The gap between the two inside filter flanges, where the fans sit. Auto sizes it to the fan diameter. Increase it if your vibration-damping fan gaskets are a little larger than the fans. Leave blank for Auto; enter a value to set the exact width. Once it is wide enough for a second row of fans, a Fan rows menu appears here.")}</span>
                         <span class="input-shell">
                           <input
                             type="number"
@@ -2949,6 +2957,7 @@
                           <small>mm</small>
                         </span>
                       </label>
+                      {@render fanRowsControl()}
                     </div>
                   {/if}
                   <div class="advanced-group" data-fan-model-group>
